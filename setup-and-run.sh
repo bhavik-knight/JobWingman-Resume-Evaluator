@@ -24,10 +24,6 @@ if ! pgrep ollama &> /dev/null; then
     sleep 5
 fi
 
-# Pull target model
-echo "[+] Pulling Ollama target model qwen2.5:7b..."
-ollama pull qwen2.5:7b
-
 # 2. Install / Verify UV
 if ! command -v uv &> /dev/null; then
     echo "[+] uv is not installed. Installing uv..."
@@ -41,7 +37,29 @@ fi
 echo "[+] Syncing local Python environment..."
 uv sync
 
-# 3. Verify / Run PostgreSQL Docker Container
+# 3. Generate .env file if missing
+if [ ! -f .env ]; then
+    echo "[+] Generating .env file from .env.example..."
+    cp .env.example .env
+fi
+
+# Load variables from .env file
+echo "[+] Loading configuration from .env..."
+# Filter out commented lines and export non-empty configurations
+export $(grep -v '^#' .env | grep -v '^[[:space:]]*$' | xargs)
+
+# Set defaults if not defined in .env
+DB_USER=${DB_USER:-postgres}
+DB_PASSWORD=${DB_PASSWORD:-postgres}
+DB_NAME=${DB_NAME:-jobwingman}
+DB_PORT=${DB_PORT:-5432}
+BASE_MODEL=${BASE_MODEL:-qwen2.5:7b}
+
+# Pull target model
+echo "[+] Pulling Ollama target model $BASE_MODEL..."
+ollama pull $BASE_MODEL
+
+# 4. Verify / Run PostgreSQL Docker Container
 if ! command -v docker &> /dev/null; then
     echo "[!] Error: Docker is not installed or not in PATH."
     echo "Please install Docker to run the database and container."
@@ -56,26 +74,18 @@ else
         echo "[+] Starting existing stopped Postgres container..."
         docker start jobwingman-postgres
     else
-        echo "[+] Starting a new Postgres container (jobwingman-postgres)..."
+        echo "[+] Starting a new Postgres container (jobwingman-postgres) on port $DB_PORT..."
         docker run -d \
             --name jobwingman-postgres \
-            -p 5432:5432 \
-            -e POSTGRES_USER=postgres \
-            -e POSTGRES_PASSWORD=postgres \
-            -e POSTGRES_DB=jobwingman \
+            -p ${DB_PORT}:5432 \
+            -e POSTGRES_USER=${DB_USER} \
+            -e POSTGRES_PASSWORD=${DB_PASSWORD} \
+            -e POSTGRES_DB=${DB_NAME} \
             postgres:15-alpine
     fi
     # Wait for postgres to be ready
     echo "Waiting for PostgreSQL database to start up..."
     sleep 3
-fi
-
-# 4. Generate .env file if missing
-if [ ! -f .env ]; then
-    echo "[+] Generating .env file from .env.example..."
-    cp .env.example .env
-    # Default to host database address for postgres connectivity
-    echo "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/jobwingman" >> .env
 fi
 
 # 5. Build and Run JobWingman-Resume-Evaluator Docker
