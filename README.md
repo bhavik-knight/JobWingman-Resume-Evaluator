@@ -14,9 +14,12 @@ The service utilizes a multi-stage sequential chunk execution loop that operates
 
 ## Setup & Installation
 
-### Requirements
-- **Ollama** running locally with the `qwen2.5:7b` model pulled.
-- **Python 3.12+** and **uv** package manager.
+### Automated Quick Start
+For a fully automated setup that installs system dependencies (`uv`, `ollama`), pulls target models (`qwen2.5:7b`), starts PostgreSQL in Docker, builds the microservice image, and runs the container with the environment loaded:
+```bash
+chmod +x setup-and-run.sh
+./setup-and-run.sh
+```
 
 ### Local Development Setup
 1. **Install Dependencies**:
