@@ -55,7 +55,7 @@
     
     #grid(
       columns: (1fr, auto),
-      align(left)[*#role* at _#company_],
+      align(left)[*#role* at _[#company]_],
       align(right)[#duration]
     )
     #v(-4pt)
@@ -79,7 +79,7 @@
     
     #grid(
       columns: (1fr, auto),
-      align(left)[*#title* #if proj_context != "" [(_#proj_context_)]],
+      align(left)[*#title* #if proj_context != "" [(_[#proj_context]_)]],
       align(right)[]
     )
     #v(-4pt)
@@ -100,7 +100,7 @@
     
     #grid(
       columns: (1fr, auto),
-      align(left)[*#role* at _#company_],
+      align(left)[*#role* at _[#company]_],
       align(right)[#duration]
     )
     #v(-4pt)
@@ -124,7 +124,7 @@
     
     #grid(
       columns: (1fr, auto),
-      align(left)[*#degree* \ _#school_],
+      align(left)[*#degree* \ _[#school]_],
       align(right)[#year]
     )
     #v(4pt)
