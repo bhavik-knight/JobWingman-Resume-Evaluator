@@ -74,12 +74,12 @@
   = Projects
   #for proj in projects [
     #let title = proj.at("title", default: "")
-    #let context = proj.at("context", default: "")
+    #let proj_context = proj.at("context", default: "")
     #let bullets = proj.at("bullets", default: ())
     
     #grid(
       columns: (1fr, auto),
-      align(left)[*#title* #if context != "" [(_#context_)]],
+      align(left)[*#title* #if proj_context != "" [(_#proj_context_)]],
       align(right)[]
     )
     #v(-4pt)
