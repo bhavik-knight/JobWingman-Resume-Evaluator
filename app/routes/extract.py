@@ -2,7 +2,7 @@
 import logging
 import json
 import re
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Form
 from pydantic import BaseModel
 from typing import Optional
 
@@ -10,11 +10,6 @@ from app.schemas.alignment import ExperienceItem, SkillCategory, ProjectItem, Ed
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.extract")
 router = APIRouter(prefix="/api/v1")
-
-
-class ExtractStructuredRequest(BaseModel):
-    rawText: str
-    links: list[dict]
 
 
 class ExtractStructuredResponse(BaseModel):
@@ -32,6 +27,7 @@ class ExtractStructuredResponse(BaseModel):
     Projects: list[ProjectItem] = []
     AwardsWorkshops: list[str] = []
     seniority_level: str = "Junior"
+
 
 
 SYSTEM_PROMPT = (
@@ -142,17 +138,24 @@ def inject_links_to_structured_data(data: dict, links: list[dict]) -> dict:
 
 
 @router.post("/extract-structured", response_model=ExtractStructuredResponse)
-async def extract_structured(payload: ExtractStructuredRequest):
+async def extract_structured(
+    rawText: str = Form(..., description="The raw resume text stream"),
+    links: str = Form("[]", description="JSON array string of extracted links, e.g. []")
+):
     logger.info("Received request for /api/v1/extract-structured")
     
-    raw_text = payload.rawText
-    links = payload.links
-    
+    try:
+        links_list = json.loads(links) if links.strip() else []
+        if not isinstance(links_list, list):
+            links_list = []
+    except Exception:
+        links_list = []
+        
     try:
         # Stage 1: Encoder-Tagger Pass (High-Precision Extraction)
         from app.parsers.entity_tagger import extract_clean_entities, extract_clean_skills
-        bert_entities = extract_clean_entities(raw_text)
-        bert_skills = extract_clean_skills(raw_text)
+        bert_entities = extract_clean_entities(rawText)
+        bert_skills = extract_clean_skills(rawText)
         
         global_entity_pool = {
             "skills": bert_skills,
@@ -164,7 +167,7 @@ async def extract_structured(payload: ExtractStructuredRequest):
         }
         
         # Stage 2: Generative Structuring Pass (LLM-Based Grouping)
-        user_content = f"Raw Resume Text:\n{raw_text}\n\nGlobal Entity Pool:\n{json.dumps(global_entity_pool, indent=2)}"
+        user_content = f"Raw Resume Text:\n{rawText}\n\nGlobal Entity Pool:\n{json.dumps(global_entity_pool, indent=2)}"
         
         from app.parsers.schema_validator import query_sub_loop
         llm_data = query_sub_loop(SYSTEM_PROMPT, user_content, "structured_extraction", target_model="qwen2.5:7b")
@@ -209,7 +212,7 @@ async def extract_structured(payload: ExtractStructuredRequest):
         llm_data["seniority_level"] = compute_seniority_level(exp_list)
         
         # Inject links into projects or contact fields
-        llm_data = inject_links_to_structured_data(llm_data, links)
+        llm_data = inject_links_to_structured_data(llm_data, links_list)
         
         # Clean duration formats
         from app.parsers.profile_normalizer import clean_duration

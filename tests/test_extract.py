@@ -56,17 +56,10 @@ def test_extract_structured_success(mock_query, mock_skills, mock_entities, clie
     
     payload = {
         "rawText": "Bhavik Bhagat resume text...",
-        "links": [
-            {
-                "url": "https://public.tableau.com/app/profile/bhavik.knight/viz/HighDimensionalAnalysisofHighDemandProduct/AnalysisofHighDemandProduct",
-                "type": "website",
-                "page": 2,
-                "text": "Dashboard"
-            }
-        ]
+        "links": '[{"url": "https://public.tableau.com/app/profile/bhavik.knight/viz/HighDimensionalAnalysisofHighDemandProduct/AnalysisofHighDemandProduct", "type": "website", "page": 2, "text": "Dashboard"}]'
     }
     
-    response = client.post("/api/v1/extract-structured", json=payload)
+    response = client.post("/api/v1/extract-structured", data=payload)
     assert response.status_code == 200
     json_resp = response.json()
     assert json_resp["name"] == "Bhavik Bhagat"
