@@ -13,7 +13,7 @@ def get_pipeline(model_name: str, task: str = "ner"):
         device = 0 if torch.cuda.is_available() else -1
         logger.info(f"Loading HF model {model_name} on device index: {device}")
         
-        tokenizer = AutoTokenizer.from_pretrained(model_name)
+        tokenizer = AutoTokenizer.from_pretrained(model_name, truncation=True, max_length=512)
         
         kwargs = {}
         if torch.cuda.is_available():
@@ -77,7 +77,7 @@ def extract_entities(text: str) -> list:
         chunks = chunk_text(text)
         results = []
         for chunk in chunks:
-            res = pipe(chunk, truncation=True, max_length=512)
+            res = pipe(chunk)
             if isinstance(res, list):
                 results.extend(res)
         return results
@@ -97,7 +97,7 @@ def extract_skills(text: str) -> list:
         chunks = chunk_text(text)
         results = []
         for chunk in chunks:
-            res = pipe(chunk, truncation=True, max_length=512)
+            res = pipe(chunk)
             if isinstance(res, list):
                 results.extend(res)
         return results
