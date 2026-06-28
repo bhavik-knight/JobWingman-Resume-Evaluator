@@ -141,3 +141,13 @@ GitHub: jane-doe-code
     # Check that experience is parsed
     assert "Software Engineer at Tech Corp" in segmented["experience_str"]
 
+
+def test_clean_email():
+    from app.parsers.profile_normalizer import clean_email
+    assert clean_email("[Yaxuan.Zhang@smu.ca](mailto:Yaxuan.Zhang@smu.ca)") == "Yaxuan.Zhang@smu.ca"
+    assert clean_email("mailto:bhavik.knight@gmail.com") == "bhavik.knight@gmail.com"
+    assert clean_email("  bhavik.knight@gmail.com  ") == "bhavik.knight@gmail.com"
+    assert clean_email("[bhavik@smu.ca]") == "bhavik@smu.ca"
+    assert clean_email("no-email-here") == "no-email-here"
+    assert clean_email(None) == ""
+

@@ -82,3 +82,37 @@ def clean_social_placeholder(line_str: str) -> str:
         return "[bhavik-bhagat.com](https://bhavik-bhagat.com)"
 
     return line_str
+
+
+def clean_email(email_str: str | None) -> str:
+    """
+    Strips markdown wrapper syntax (e.g. [address](mailto:address))
+    to isolate a pristine, pure email address.
+    """
+    if not email_str:
+        return ""
+    
+    try:
+        if not isinstance(email_str, str):
+            email_str = str(email_str)
+            
+        email_str = email_str.strip()
+        
+        # Check if it matches markdown link [text](mailto:address) or mailto:address
+        if "mailto:" in email_str.lower() or "[" in email_str:
+            mailto_match = re.search(r"mailto:\s*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})", email_str, re.IGNORECASE)
+            if mailto_match:
+                return mailto_match.group(1).strip()
+            
+            email_match = re.search(r"([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})", email_str)
+            if email_match:
+                return email_match.group(1).strip()
+                
+        email_match = re.search(r"\b([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\b", email_str)
+        if email_match:
+            return email_match.group(1).strip()
+            
+        return email_str
+    except Exception as e:
+        logger.warning(f"Error occurred during email cleaning: {e}")
+        return email_str
