@@ -1,15 +1,18 @@
+from datetime import datetime
 import json
 import logging
 import os
 import re
 import tempfile
+from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from pydantic import TypeAdapter
 
 from app.config import LLM_API_URL, LLM_MODEL, converter
 from app.core.database import insert_parsing_log
-from app.routes.helpers import extract_structured_from_markdown
+from app.routes.helpers import extract_structured_from_markdown, run_scoring_evaluation
 from app.schemas.alignment import (
     JobMetadata,
     JobReferral,
@@ -18,8 +21,20 @@ from app.schemas.alignment import (
     StructuredResume,
 )
 
-logger = logging.getLogger("python-ml.routes.evaluate")
+logger = logging.getLogger("jobwingman-resume-evaluator.routes.evaluate")
 router = APIRouter(prefix="/api/v1")
+
+
+def normalize_date_string(date_str: str | None) -> str | None:
+    if not date_str or not date_str.strip():
+        return None
+    cleaned = date_str.strip()
+    try:
+        from dateutil import parser
+        parsed = parser.parse(cleaned)
+        return parsed.isoformat()
+    except Exception:
+        return cleaned
 
 
 @router.post("/evaluate", response_model=UnifiedEvaluateResponse)
@@ -35,13 +50,16 @@ async def evaluate_resume(
 ):
     logger.info("Processing unified evaluate request (multipart/form-data)")
 
+    # Normalize dates safely without strict datetime validation crashes
+    posting_date_normalized = normalize_date_string(job_posting_date) or job_posting_date.strip()
+    deadline_normalized = normalize_date_string(deadline)
+
     # Normalize optional parameters (convert empty string or None to None)
     ref_name = referral_name.strip() if referral_name and referral_name.strip() else None
     ref_email = referral_email.strip() if referral_email and referral_email.strip() else None
-    dl = deadline.strip() if deadline and deadline.strip() else None
 
     # Stage A: Extraction
-    ext = os.path.splitext(file.filename)[1].lower()
+    ext = Path(file.filename).suffix.lower()
     if ext not in [".pdf", ".docx", ".txt", ".png", ".jpg", ".jpeg"]:
         raise HTTPException(status_code=400, detail="Unsupported file format.")
 
@@ -57,6 +75,7 @@ async def evaluate_resume(
 
     temp_path = None
     structured_resume = None
+    markdown_content = ""
     try:
         with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as temp_file:
             content = await file.read()
@@ -86,7 +105,7 @@ async def evaluate_resume(
         insert_parsing_log(log_state)
         raise HTTPException(status_code=500, detail=f"Parsing failure: {str(e)}")
     finally:
-        if temp_path and os.path.exists(temp_path):
+        if temp_path and Path(temp_path).exists():
             os.remove(temp_path)
             logger.info("Cleaned up temporary file.")
 
@@ -94,73 +113,39 @@ async def evaluate_resume(
     insert_parsing_log(log_state)
 
     # Stage B: The Alignment and Scoring Prompt (Secondary Ollama loop)
-    agent_system = (
-        "You are an expert technical recruiting auditor. Compare the candidate's extracted profile structure against the target role requirements:\n"
-        f"Target Position: {position} at {company}\n"
-        f"Job Description text: {job_description}\n\n"
-        "Calculate an explicit alignment score out of 100% based on project relevance, keyword density, and experience depth.\n\n"
-        "Return a minified raw JSON payload matching these keys exactly:\n"
-        "{\n"
-        "  \"match_score\": 82,\n"
-        "  \"summary_analysis\": \"A single dense paragraph evaluating alignment.\",\n"
-        "  \"missing_keywords\": [{\"category\": \"string\", \"skills\": [\"string\"]}],\n"
-        "  \"tailoring_recommendations\": [\"Actionable bullet strings to optimize descriptions.\"]\n"
-        "}"
-    )
-
-    resume_json_str = json.dumps(structured_resume.dict())
-    agent_prompt = f"Candidate Profile:\n{resume_json_str}"
-    custom_timeout = httpx.Timeout(120.0, connect=10.0, read=120.0, write=10.0)
-
+    from fastapi.concurrency import run_in_threadpool
     try:
-        async with httpx.AsyncClient(timeout=custom_timeout) as client:
-            response = await client.post(
-                f"{LLM_API_URL}/api/generate",
-                json={
-                    "model": LLM_MODEL,
-                    "system": agent_system,
-                    "prompt": agent_prompt,
-                    "stream": False,
-                    "options": {
-                        "temperature": 0.0,
-                        "num_ctx": 8192,
-                        "num_predict": 4096
-                    },
-                    "format": EvaluationMetrics.model_json_schema()
-                }
-            )
-            if response.status_code == 200:
-                result = response.json()
-                content = result["response"].strip()
-                content = re.sub(r"^```json|```$", "", content, flags=re.IGNORECASE).strip()
-                start_idx = content.find("{")
-                end_idx = content.rfind("}")
-                if start_idx != -1 and end_idx != -1:
-                    content = content[start_idx : end_idx + 1]
-
-                evaluation_metrics = EvaluationMetrics.model_validate_json(content)
-            else:
-                raise HTTPException(status_code=500, detail="Failed response from LLM comparison.")
+        eval_data = await run_in_threadpool(
+            run_scoring_evaluation,
+            structured_resume.dict(),
+            position,
+            company,
+            job_description,
+            LLM_API_URL
+        )
+        evaluation_metrics = EvaluationMetrics.model_validate(eval_data)
     except Exception as e:
         logger.exception("Failed to run alignment comparison scoring loop")
         evaluation_metrics = EvaluationMetrics(
             match_score=50,
             summary_analysis="Failed to generate alignment analysis due to an internal error.",
             missing_keywords=[],
-            tailoring_recommendations=["Review job description manually for missing keywords."]
+            tailoring_recommendations=["Review job description manually for missing keywords."],
+            suggestions=[]
         )
 
     # Build outbound response schema
     job_metadata = JobMetadata(
         position=str(position),
         company=str(company),
-        job_posting_date=str(job_posting_date),
-        deadline=dl,
+        job_posting_date=posting_date_normalized,
+        deadline=deadline_normalized,
         referral=JobReferral(name=ref_name, email=ref_email)
     )
 
     return UnifiedEvaluateResponse(
         job_metadata=job_metadata,
         extracted_profile=structured_resume,
-        evaluation_metrics=evaluation_metrics
+        evaluation_metrics=evaluation_metrics,
+        markdown=markdown_content
     )

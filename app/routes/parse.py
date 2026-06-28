@@ -1,6 +1,7 @@
 import logging
 import os
 import tempfile
+from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
 
@@ -9,7 +10,7 @@ from app.core.database import insert_parsing_log
 from app.routes.helpers import extract_structured_from_markdown
 from app.schemas.alignment import ParseResponse
 
-logger = logging.getLogger("python-ml.routes.parse")
+logger = logging.getLogger("jobwingman-resume-evaluator.routes.parse")
 router = APIRouter(prefix="/api/v1")
 
 
@@ -17,7 +18,7 @@ router = APIRouter(prefix="/api/v1")
 async def parse_resume(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
     logger.info(f"Received file parsing request for: {file.filename}")
 
-    ext = os.path.splitext(file.filename)[1].lower()
+    ext = Path(file.filename).suffix.lower()
     if ext not in [".pdf", ".docx", ".txt", ".png", ".jpg", ".jpeg"]:
         raise HTTPException(status_code=400, detail="Unsupported file format.")
 

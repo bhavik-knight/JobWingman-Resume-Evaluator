@@ -6,7 +6,7 @@ from app.core.agents import query_llm
 from app.schemas.alignment import EmailRequest, EmailResponse
 from app.core.prompts import read_prompt
 
-logger = logging.getLogger("python-ml.routes.email")
+logger = logging.getLogger("jobwingman-resume-evaluator.routes.email")
 router = APIRouter(prefix="/api/v1")
 
 

@@ -6,7 +6,7 @@ from app.core.agents.llm import local_nlp_analyzer, query_llm
 from app.core.agents.state import AgentState
 from app.core.prompts import read_prompt
 
-logger = logging.getLogger("python-ml.agents.analyzer")
+logger = logging.getLogger("jobwingman-resume-evaluator.agents.analyzer")
 
 
 def analyzer_node(state: AgentState) -> dict[str, object]:
@@ -29,16 +29,23 @@ def analyzer_node(state: AgentState) -> dict[str, object]:
                 r"^```json|```$", "", llm_output.strip(), flags=re.IGNORECASE
             ).strip()
             data = json.loads(clean_json)
+            missing_keywords = data.get("missing_keywords", [])
+            if not missing_keywords and "missing" in data:
+                missing_keywords = [{"category": "Technical Skills", "skills": data["missing"]}]
             return {
                 "extracted_requirements": data.get("requirements", []),
                 "missing_skills": data.get("missing", []),
+                "missing_keywords": missing_keywords,
             }
         except Exception as e:
             logger.error(f"Failed to parse Analyzer LLM output: {e}")
 
     # Fallback to local rule-based parsing
     fallback_data = local_nlp_analyzer(resume_text, jd_text)
+    missing_skills = fallback_data["missing"]
+    missing_keywords = [{"category": "Technical Skills", "skills": missing_skills}]
     return {
         "extracted_requirements": fallback_data["requirements"],
-        "missing_skills": fallback_data["missing"],
+        "missing_skills": missing_skills,
+        "missing_keywords": missing_keywords,
     }

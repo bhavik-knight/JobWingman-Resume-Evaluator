@@ -7,7 +7,7 @@ from app.core.agents.llm import query_llm
 from app.core.agents.state import AgentState
 from app.core.prompts import read_prompt
 
-logger = logging.getLogger("python-ml.agents.optimizer")
+logger = logging.getLogger("jobwingman-resume-evaluator.agents.optimizer")
 
 
 def local_nlp_optimizer(

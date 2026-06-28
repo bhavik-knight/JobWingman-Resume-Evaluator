@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel
 
@@ -124,9 +125,11 @@ class EvaluationMetrics(BaseModel):
     summary_analysis: str
     missing_keywords: list[MissingKeywordCategory]
     tailoring_recommendations: list[str]
+    suggestions: list[Suggestion] = []
 
 
 class UnifiedEvaluateResponse(BaseModel):
     job_metadata: JobMetadata
     extracted_profile: StructuredResume
     evaluation_metrics: EvaluationMetrics
+    markdown: Optional[str] = None

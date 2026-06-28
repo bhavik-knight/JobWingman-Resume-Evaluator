@@ -4,7 +4,7 @@ import os
 
 import psycopg2
 
-logger = logging.getLogger("python-ml.core.database")
+logger = logging.getLogger("jobwingman-resume-evaluator.core.database")
 
 # Extract connection URL, removing prisma query parameter if present
 DATABASE_URL = os.getenv(

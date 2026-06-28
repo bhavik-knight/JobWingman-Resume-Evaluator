@@ -7,6 +7,7 @@ class AgentState(TypedDict):
     job_description: str
     extracted_requirements: list[str]
     missing_skills: list[str]
+    missing_keywords: list[dict[str, object]]
     region_mapping: dict[str, str]  # region_id -> original_text
     suggestions: list[dict[str, object]]
     score: int

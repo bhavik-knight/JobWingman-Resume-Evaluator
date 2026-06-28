@@ -1,7 +1,7 @@
 import logging
 from app.core.agents.state import AgentState
 
-logger = logging.getLogger("python-ml.agents.validator")
+logger = logging.getLogger("jobwingman-resume-evaluator.agents.validator")
 
 
 def validator_node(state: AgentState) -> dict[str, object]:

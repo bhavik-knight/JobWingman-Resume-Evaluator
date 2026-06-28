@@ -1,7 +1,7 @@
 import logging
 from app.core.agents.state import AgentState
 
-logger = logging.getLogger("python-ml.agents.writer")
+logger = logging.getLogger("jobwingman-resume-evaluator.agents.writer")
 
 
 def writer_node(state: AgentState) -> dict[str, object]:

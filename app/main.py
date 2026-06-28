@@ -24,3 +24,4 @@ app.include_router(compilation_router)
 @app.get("/")
 def read_root():
     return {"status": "ok", "service": "jobwingman-ml"}
+

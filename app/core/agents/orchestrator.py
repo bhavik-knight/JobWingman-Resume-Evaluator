@@ -11,7 +11,7 @@ from app.core.agents.state import AgentState
 from app.core.agents.validator import validator_node
 from app.core.agents.writer import writer_node
 
-logger = logging.getLogger("python-ml.agents.orchestrator")
+logger = logging.getLogger("jobwingman-resume-evaluator.agents.orchestrator")
 
 
 def build_agent_graph():
@@ -68,9 +68,10 @@ def run_evaluation_pipeline(
         job_description=jd,
         extracted_requirements=[],
         missing_skills=[],
+        missing_keywords=[],
         region_mapping={},
         suggestions=[],
-        score=0.0,
+        score=0,
         confidence=0.0,
         validation_passed=False,
         validation_errors=[],

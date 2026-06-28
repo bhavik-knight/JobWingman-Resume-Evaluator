@@ -1,34 +1,79 @@
+import io
 import logging
 import os
+from pathlib import Path
 from dotenv import load_dotenv
+import pypdf
 
 # Load environment variables
 load_dotenv()
 
-from docling.datamodel.base_models import InputFormat
-from docling.datamodel.pipeline_options import PdfPipelineOptions
-from docling.document_converter import DocumentConverter, PdfFormatOption
-
 # Logger Configuration
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("python-ml")
+logger = logging.getLogger("jobwingman-resume-evaluator")
 
 # LLM Configurations
 LLM_API_URL = os.getenv("LLM_API_URL", "http://localhost:11434")
 LLM_MODEL = os.getenv("LLM_MODEL", "llama3.1:8b")
 
-# Configure pipeline options to disable visual VLM/OCR to save memory
-pipeline_options = PdfPipelineOptions()
-pipeline_options.do_ocr = False
-pipeline_options.do_table_structure = False
-pipeline_options.do_code_enrichment = False
-pipeline_options.do_formula_enrichment = False
-pipeline_options.do_picture_classification = False
-pipeline_options.do_picture_description = False
 
-# Central Document Converter Instance (Singleton using standard Docling parser in lightweight mode)
-converter = DocumentConverter(
-    format_options={
-        InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)
-    }
-)
+class MockDocument:
+    def __init__(self, text: str):
+        self._text = text
+
+    def export_to_markdown(self) -> str:
+        return self._text
+
+    def export_to_text(self) -> str:
+        return self._text
+
+    def iterate_items(self):
+        return iter([])
+
+
+class MockConversionResult:
+    def __init__(self, doc: MockDocument):
+        self.document = doc
+
+
+class MockConverter:
+    def convert(self, source: str) -> MockConversionResult:
+        try:
+            if isinstance(source, bytes):
+                text = self._extract(source)
+            elif Path(source).exists():
+                file_bytes = Path(source).read_bytes()
+                if source.lower().endswith(".pdf"):
+                    text = self._extract(file_bytes)
+                else:
+                    text = file_bytes.decode("utf-8", errors="ignore")
+            else:
+                text = ""
+        except Exception as e:
+            logger.error(f"MockConverter conversion failure: {e}")
+            text = ""
+        return MockConversionResult(MockDocument(text))
+
+    def _extract(self, file_bytes: bytes) -> str:
+        try:
+            pdf_file = io.BytesIO(file_bytes)
+            reader = pypdf.PdfReader(pdf_file)
+            extracted_lines = []
+            for page in reader.pages:
+                try:
+                    text = page.extract_text()
+                    if text:
+                        for line in text.split("\n"):
+                            clean_line = line.strip()
+                            if clean_line:
+                                extracted_lines.append(clean_line)
+                except Exception as page_err:
+                    logger.warning(f"Failed to extract page text: {page_err}")
+            return "\n".join(extracted_lines)
+        except Exception as e:
+            logger.error(f"Failed to parse PDF: {e}")
+            return ""
+
+
+# Central Document Converter Instance using lightweight pypdf fallback
+converter = MockConverter()

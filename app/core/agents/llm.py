@@ -4,7 +4,7 @@ import httpx
 
 from app.config import LLM_API_URL, LLM_MODEL
 
-logger = logging.getLogger("python-ml.agents.llm")
+logger = logging.getLogger("jobwingman-resume-evaluator.agents.llm")
 
 
 def query_llm(system_prompt: str, user_prompt: str, json_mode: bool = False) -> str:

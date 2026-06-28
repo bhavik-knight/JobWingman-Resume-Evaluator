@@ -3,11 +3,12 @@ import logging
 import os
 import shutil
 import subprocess
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
-logger = logging.getLogger("python-ml.routes.compilation")
+logger = logging.getLogger("jobwingman-resume-evaluator.routes.compilation")
 router = APIRouter(prefix="/api/v1")
 
 
@@ -54,9 +55,9 @@ async def compile_typst(resume: StructuredResume):
     # Find typst executable on the native host path
     typst_path = shutil.which("typst")
     if not typst_path:
-        user_local = os.path.expanduser("~/.local/bin/typst")
-        if os.path.exists(user_local):
-            typst_path = user_local
+        user_local = Path("~/.local/bin/typst").expanduser()
+        if user_local.exists():
+            typst_path = str(user_local)
         else:
             raise HTTPException(
                 status_code=500,
@@ -64,11 +65,11 @@ async def compile_typst(resume: StructuredResume):
             )
 
     # Resolve template path
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    templates_dir = os.path.abspath(os.path.join(current_dir, "..", "..", "templates"))
-    template_path = os.path.join(templates_dir, "resume.typ")
+    current_dir = Path(__file__).resolve().parent
+    templates_dir = (current_dir / ".." / ".." / "templates").resolve()
+    template_path = templates_dir / "resume.typ"
 
-    if not os.path.exists(template_path):
+    if not template_path.exists():
         raise HTTPException(
             status_code=500,
             detail=f"Typst template not found at {template_path}",

@@ -1,7 +1,7 @@
 import logging
 from app.core.agents.state import AgentState
 
-logger = logging.getLogger("python-ml.agents.regionizer")
+logger = logging.getLogger("jobwingman-resume-evaluator.agents.regionizer")
 
 
 def regionizer_node(state: AgentState) -> dict[str, object]:
