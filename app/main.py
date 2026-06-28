@@ -5,6 +5,7 @@ from app.routes.compilation import router as compilation_router
 from app.routes.email import router as email_router
 from app.routes.evaluate import router as evaluate_router
 from app.routes.parse import router as parse_router
+from app.routes.extract import router as extract_router
 
 app = FastAPI(title="JobWingman ML Service", version="1.0.0")
 
@@ -19,6 +20,7 @@ app.include_router(parse_router)
 app.include_router(evaluate_router)
 app.include_router(email_router)
 app.include_router(compilation_router)
+app.include_router(extract_router)
 
 
 @app.get("/")
