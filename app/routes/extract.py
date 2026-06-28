@@ -12,6 +12,26 @@ logger = logging.getLogger("jobwingman-resume-evaluator.routes.extract")
 router = APIRouter(prefix="/api/v1")
 
 
+def coerce_to_string(val) -> str:
+    if val is None:
+        return ""
+    if isinstance(val, list):
+        return " / ".join(str(item).strip() for item in val if str(item).strip())
+    return str(val).strip()
+
+
+def coerce_to_list_of_strings(val) -> list[str]:
+    if val is None:
+        return []
+    if isinstance(val, list):
+        return [str(item).strip() for item in val if str(item).strip()]
+    if isinstance(val, str):
+        lines = [line.strip() for line in val.split("\n") if line.strip()]
+        return lines if lines else [val.strip()]
+    return [str(val).strip()]
+
+
+
 class ExtractStructuredResponse(BaseModel):
     name: str
     email: str
@@ -183,33 +203,89 @@ async def extract_structured(
         if not llm_data.get("phone") and global_entity_pool["phones"]:
             llm_data["phone"] = global_entity_pool["phones"][0]
             
-        # Ensure fallbacks for missing contact fields
-        for fld in ["name", "email", "phone", "linkedin", "github", "portfolio"]:
-            if not llm_data.get(fld):
-                llm_data[fld] = ""
-                
-        # Format email as markdown link [email](mailto:email) to match parser conventions
-        if llm_data.get("email") and not llm_data["email"].startswith("["):
-            llm_data["email"] = f"[{llm_data['email']}](mailto:{llm_data['email']})"
+        # Format/coerce types of fields returned from LLM to match Pydantic expectations
+        llm_data["name"] = coerce_to_string(llm_data.get("name"))
+        
+        from app.parsers.profile_normalizer import clean_email
+        email_clean = clean_email(coerce_to_string(llm_data.get("email")))
+        if email_clean:
+            llm_data["email"] = f"[{email_clean}](mailto:{email_clean})"
+        else:
+            llm_data["email"] = ""
             
-        # Ensure array fields default to [] instead of null
-        for fld in ["Summary", "ProfessionalExperience", "VolunteerExperience", "Skills", "Education", "Projects", "AwardsWorkshops"]:
-            if llm_data.get(fld) is None:
-                llm_data[fld] = []
-                
-        # Calculate seniority level programmatically via date math
-        from app.parsers.schema_validator import compute_seniority_level
-        exp_list = []
+        llm_data["phone"] = coerce_to_string(llm_data.get("phone"))
+        llm_data["linkedin"] = coerce_to_string(llm_data.get("linkedin"))
+        llm_data["github"] = coerce_to_string(llm_data.get("github"))
+        llm_data["portfolio"] = coerce_to_string(llm_data.get("portfolio"))
+        
+        # Ensure Summary is a list of strings
+        llm_data["Summary"] = coerce_to_list_of_strings(llm_data.get("Summary"))
+        
+        # Ensure ProfessionalExperience matches ExperienceItem
+        prof_list = []
         for exp in llm_data.get("ProfessionalExperience", []):
             if isinstance(exp, dict):
-                exp_list.append({
-                    "company": exp.get("company", ""),
-                    "role": exp.get("role", ""),
-                    "duration": exp.get("duration", ""),
-                    "project_focus": exp.get("project_focus", None),
-                    "description": exp.get("description", [])
+                prof_list.append({
+                    "company": coerce_to_string(exp.get("company")),
+                    "role": coerce_to_string(exp.get("role")),
+                    "duration": coerce_to_string(exp.get("duration")),
+                    "project_focus": coerce_to_string(exp.get("project_focus")) or None,
+                    "description": coerce_to_list_of_strings(exp.get("description"))
                 })
-        llm_data["seniority_level"] = compute_seniority_level(exp_list)
+        llm_data["ProfessionalExperience"] = prof_list
+        
+        # Ensure VolunteerExperience matches ExperienceItem
+        vol_list = []
+        for exp in llm_data.get("VolunteerExperience", []):
+            if isinstance(exp, dict):
+                vol_list.append({
+                    "company": coerce_to_string(exp.get("company")),
+                    "role": coerce_to_string(exp.get("role")),
+                    "duration": coerce_to_string(exp.get("duration")),
+                    "project_focus": coerce_to_string(exp.get("project_focus")) or None,
+                    "description": coerce_to_list_of_strings(exp.get("description"))
+                })
+        llm_data["VolunteerExperience"] = vol_list
+        
+        # Ensure Skills matches list[SkillCategory]
+        skills_list = []
+        for sk in llm_data.get("Skills", []):
+            if isinstance(sk, dict):
+                skills_list.append({
+                    "category": coerce_to_string(sk.get("category")),
+                    "items": coerce_to_list_of_strings(sk.get("items"))
+                })
+        llm_data["Skills"] = skills_list
+        
+        # Ensure Education matches list[EducationItem]
+        edu_list = []
+        for edu in llm_data.get("Education", []):
+            if isinstance(edu, dict):
+                edu_list.append({
+                    "school": coerce_to_string(edu.get("school")),
+                    "degree": coerce_to_string(edu.get("degree")) or None,
+                    "year": coerce_to_string(edu.get("year")) or None
+                })
+        llm_data["Education"] = edu_list
+        
+        # Ensure Projects matches list[ProjectItem]
+        proj_list = []
+        for proj in llm_data.get("Projects", []):
+            if isinstance(proj, dict):
+                proj_list.append({
+                    "title": coerce_to_string(proj.get("title")),
+                    "context": coerce_to_string(proj.get("context")) or None,
+                    "accomplishment_statements": coerce_to_list_of_strings(proj.get("accomplishment_statements")),
+                    "links": coerce_to_list_of_strings(proj.get("links"))
+                })
+        llm_data["Projects"] = proj_list
+        
+        # Ensure AwardsWorkshops is a list of strings
+        llm_data["AwardsWorkshops"] = coerce_to_list_of_strings(llm_data.get("AwardsWorkshops"))
+        
+        # Calculate seniority level programmatically via date math
+        from app.parsers.schema_validator import compute_seniority_level
+        llm_data["seniority_level"] = compute_seniority_level(llm_data["ProfessionalExperience"])
         
         # Inject links into projects or contact fields
         llm_data = inject_links_to_structured_data(llm_data, links_list)
@@ -217,11 +293,9 @@ async def extract_structured(
         # Clean duration formats
         from app.parsers.profile_normalizer import clean_duration, format_markdown_links
         for exp in llm_data["ProfessionalExperience"]:
-            if isinstance(exp, dict):
-                exp["duration"] = clean_duration(exp.get("duration", ""))
+            exp["duration"] = clean_duration(exp.get("duration", ""))
         for vol in llm_data["VolunteerExperience"]:
-            if isinstance(vol, dict):
-                vol["duration"] = clean_duration(vol.get("duration", ""))
+            vol["duration"] = clean_duration(vol.get("duration", ""))
                 
         llm_data = format_markdown_links(llm_data)
         return ExtractStructuredResponse.model_validate(llm_data)
