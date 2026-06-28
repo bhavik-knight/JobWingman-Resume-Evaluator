@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 from app.schemas.alignment import ExperienceItem, SkillCategory, ProjectItem, EducationItem
+from app.config import PARSING_MODEL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.extract")
 router = APIRouter(prefix="/api/v1")
@@ -190,7 +191,7 @@ async def extract_structured(
         user_content = f"Raw Resume Text:\n{rawText}\n\nGlobal Entity Pool:\n{json.dumps(global_entity_pool, indent=2)}"
         
         from app.parsers.schema_validator import query_sub_loop
-        llm_data = query_sub_loop(SYSTEM_PROMPT, user_content, "structured_extraction", target_model="qwen2.5:7b")
+        llm_data = query_sub_loop(SYSTEM_PROMPT, user_content, "structured_extraction", target_model=PARSING_MODEL)
         
         if not llm_data:
             llm_data = {}
