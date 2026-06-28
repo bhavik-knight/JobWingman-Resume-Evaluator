@@ -20,24 +20,34 @@ def query_sub_loop(system_prompt: str, user_content: str, label: str, target_mod
     default_model = os.getenv("LLM_MODEL", "llama3.1:8b")
     models_to_try = [m for m in [target_model, "llama3.1:8b", "qwen2.5:7b", default_model] if m]
     custom_timeout = httpx.Timeout(120.0, connect=10.0, read=120.0, write=10.0)
+
+    clean_sys = re.sub(
+        r"(?i)(explain your reasoning|think step-by-step|analyze|step-by-step|show your thoughts|thinking process|detailed analysis)",
+        "",
+        system_prompt
+    ).strip()
+
+    constraint = (
+        "CRITICAL: You must output ONLY raw, valid JSON matching the schema below. Do NOT include any introductory conversational phrases, "
+        "do NOT include markdown code block wrappers (such as ```json), and do NOT use any thought tags. Your response MUST begin immediately "
+        "with the character '{' and end with the character '}'."
+    )
+    final_sys = f"{constraint}\n\n{clean_sys}"
+
     for model_name in models_to_try:
         try:
             logger.info(f"Querying Ollama sub-loop (model: {model_name}) for '{label}'")
-            use_json_format = not ("qwen3.5" in model_name.lower() or "r1" in model_name.lower())
-            payload = {
-                "model": model_name,
-                "system": system_prompt,
-                "prompt": user_content,
-                "stream": False,
-                "options": {"temperature": 0.0, "num_ctx": 8192, "num_predict": 4096}
-            }
-            if use_json_format:
-                payload["format"] = "json"
-
             with httpx.Client(timeout=custom_timeout) as client:
                 response = client.post(
                     f"{LLM_API_URL}/api/generate",
-                    json=payload
+                    json={
+                        "model": model_name,
+                        "system": final_sys,
+                        "prompt": user_content,
+                        "stream": False,
+                        "options": {"temperature": 0.0, "num_ctx": 8192, "num_predict": 4096},
+                        "format": "json"
+                    }
                 )
                 if response.status_code == 200:
                     content = response.json()["response"].strip()
@@ -107,18 +117,10 @@ def fallback_extract_year(edu_item: dict, education_str: str) -> str:
     for idx, line in enumerate(lines):
         clean_line = clean_comparison_str(line)
         if (clean_school and clean_school in clean_line) or (clean_degree and clean_degree in clean_line):
-            date_match = re.search(
-                r"((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–—]\s*(?:Present|\d{4})|\d{4}\s*[-–—]\s*(?:Present|\d{4})|\b\d{4}\b)",
-                line, re.IGNORECASE
-            )
-            if date_match:
-                return date_match.group(0).strip()
-            # Look at next line as well
-            if idx + 1 < len(lines):
-                next_line = lines[idx + 1]
+            for candidate in lines[idx : idx + 2]:
                 date_match = re.search(
                     r"((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–—]\s*(?:Present|\d{4})|\d{4}\s*[-–—]\s*(?:Present|\d{4})|\b\d{4}\b)",
-                    next_line, re.IGNORECASE
+                    candidate, re.IGNORECASE
                 )
                 if date_match:
                     return date_match.group(0).strip()
