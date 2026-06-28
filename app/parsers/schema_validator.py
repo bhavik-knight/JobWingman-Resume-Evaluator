@@ -7,6 +7,7 @@ from app.config import LLM_API_URL
 from app.schemas.alignment import StructuredResume
 from app.core.prompts import read_prompt
 from app.parsers.profile_normalizer import clean_duration
+from app.parsers.entity_tagger import extract_clean_entities, extract_clean_skills
 
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.schema_validator")
 
@@ -76,12 +77,7 @@ def compute_seniority_level(experience_list: list) -> str:
     Computes candidate seniority level based on total experience years.
     """
     years = calculate_years_experience(experience_list)
-    if years < 2.0:
-        return "Junior"
-    elif years <= 5.0:
-        return "Mid-Level"
-    else:
-        return "Senior"
+    return "Junior" if years < 2.0 else "Mid-Level" if years <= 5.0 else "Senior"
 
 
 def fallback_resume_parse(markdown_text: str) -> dict:
@@ -137,9 +133,41 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
     proj_data = query_sub_loop(read_prompt("sub_projects.md"), segments["projects_str"], "projects", target_model=base_model)
     skills_data = query_sub_loop(read_prompt("sub_skills.md"), segments["skills_str"], "skills", target_model=base_model)
     
+    # Supplement skills from token classifier (JobBERT) using robust chunked sliding window
+    bert_skills = extract_clean_skills(segments["skills_str"])
+    if bert_skills:
+        if not skills_data.get("skills"):
+            skills_data["skills"] = [{"category": "Technical Skills", "items": []}]
+        existing_skills = set()
+        for cat in skills_data["skills"]:
+            if isinstance(cat, dict) and "items" in cat:
+                for item in cat["items"]:
+                    existing_skills.add(item.lower())
+        first_cat = skills_data["skills"][0]
+        if isinstance(first_cat, dict):
+            if "items" not in first_cat:
+                first_cat["items"] = []
+            for s in bert_skills:
+                if s.lower() not in existing_skills:
+                    first_cat["items"].append(s)
+                    existing_skills.add(s.lower())
+
     metadata_experience_text = f"--- PROFILE ---\n{segments['metadata_str']}\n\n--- WORK ---\n{segments['experience_str']}\n\n--- VOLUNTEER ---\n{segments['volunteer_str']}"
     exp_data = query_sub_loop(read_prompt("sub_experience.md"), metadata_experience_text, "experience", target_model=base_model)
     
+    # Supplement metadata from token classifier (NER) using chunked sliding window
+    bert_entities = extract_clean_entities(segments["metadata_str"])
+    if bert_entities:
+        names = bert_entities.get("NAME") or bert_entities.get("CANDIDATE NAME")
+        if names and not exp_data.get("name"):
+            exp_data["name"] = names[0]
+        emails = bert_entities.get("EMAIL") or bert_entities.get("EMAIL ADDRESS")
+        if emails and not exp_data.get("email"):
+            exp_data["email"] = emails[0]
+        phones = bert_entities.get("PHONE") or bert_entities.get("PHONE NUMBER")
+        if phones and not exp_data.get("phone"):
+            exp_data["phone"] = phones[0]
+
     merged = {
         "name": (exp_data.get("name") or "").strip(), "email": (exp_data.get("email") or "").strip(),
         "phone": (exp_data.get("phone") or "").strip(), "linkedin": (exp_data.get("linkedin") or "").strip(),
@@ -166,6 +194,22 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
         exp["duration"] = clean_duration(exp.get("duration", ""))
     for vol in final_data["volunteer"]:
         vol["duration"] = clean_duration(vol.get("duration", ""))
+        
+    # Supplement profile contact details (email, linkedin, github, portfolio) from raw markdown text
+    linkedin_match = re.search(r'(https?://(?:www\.)?linkedin\.com/in/[^\s`"\'\)]+)', markdown_text, re.IGNORECASE)
+    github_match = re.search(r'(https?://(?:www\.)?github\.com/[^\s`"\'\)]+)', markdown_text, re.IGNORECASE)
+    email_match = re.search(r'[\w\.-]+@[\w\.-]+\.\w+|mailto:\s*([\w\.-]+@[\w\.-]+\.\w+)', markdown_text, re.IGNORECASE)
+    portfolio_match = re.search(r'(https?://[^\s`"\'\)]+(?:netlify\.app|vercel\.app|github\.io|portfolio|tableau\.com)[^\s`"\'\)]*)', markdown_text, re.IGNORECASE)
+    
+    if linkedin_match and not final_data.get("linkedin"):
+        final_data["linkedin"] = linkedin_match.group(1).strip()
+    if github_match and not final_data.get("github"):
+        final_data["github"] = github_match.group(1).strip()
+    if email_match and not final_data.get("email"):
+        email_val = email_match.group(1) or email_match.group(0)
+        final_data["email"] = email_val.replace("mailto:", "").strip()
+    if portfolio_match and not final_data.get("portfolio"):
+        final_data["portfolio"] = portfolio_match.group(1).strip()
         
     final_data["seniority_level"] = compute_seniority_level(final_data["experience"])
     logger.info(f"Computed candidate seniority level: {final_data['seniority_level']}")

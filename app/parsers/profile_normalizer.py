@@ -4,13 +4,22 @@ import re
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.profile_normalizer")
 
 
-def clean_duration(duration_str: str | None) -> str:
+def clean_duration(duration_str: str | list | None) -> str:
     """
     Cleans experience or volunteer duration strings, filtering out
     unrelated long descriptions and verifying common date patterns.
     """
     if not duration_str:
         return "Not Specified"
+
+    if isinstance(duration_str, list):
+        if len(duration_str) > 0:
+            duration_str = duration_str[0]
+        else:
+            return "Not Specified"
+
+    if not isinstance(duration_str, str):
+        duration_str = str(duration_str)
 
     duration_str = duration_str.strip()
 

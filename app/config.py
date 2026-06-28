@@ -3,7 +3,7 @@ import logging
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-import pypdf
+import pymupdf
 
 # Load environment variables
 load_dotenv()
@@ -56,12 +56,11 @@ class MockConverter:
 
     def _extract(self, file_bytes: bytes) -> str:
         try:
-            pdf_file = io.BytesIO(file_bytes)
-            reader = pypdf.PdfReader(pdf_file)
+            doc = pymupdf.open(stream=file_bytes, filetype="pdf")
             extracted_lines = []
-            for page in reader.pages:
+            for page in doc:
                 try:
-                    text = page.extract_text()
+                    text = page.get_text()
                     if text:
                         for line in text.split("\n"):
                             clean_line = line.strip()
@@ -71,7 +70,7 @@ class MockConverter:
                     logger.warning(f"Failed to extract page text: {page_err}")
             return "\n".join(extracted_lines)
         except Exception as e:
-            logger.error(f"Failed to parse PDF: {e}")
+            logger.error(f"Failed to parse PDF with pymupdf: {e}")
             return ""
 
 

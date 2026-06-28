@@ -50,15 +50,37 @@ def get_skill_pipeline():
     return _skill_pipeline
 
 
+def chunk_text(text: str, max_words: int = 300, overlap: int = 50) -> list[str]:
+    """
+    Splits text into overlapping sliding window chunks to respect the 512-token ceiling.
+    """
+    words = text.split()
+    if len(words) <= max_words:
+        return [text]
+    chunks = []
+    i = 0
+    while i < len(words):
+        chunk_words = words[i : i + max_words]
+        chunks.append(" ".join(chunk_words))
+        i += max_words - overlap
+    return chunks
+
+
 def extract_entities(text: str) -> list:
     """
-    Extracts entities (names, organizations, etc.) from the text.
+    Extracts entities (names, organizations, etc.) from the text in chunks.
     """
     pipe = get_ner_pipeline()
     if not pipe or not text.strip():
         return []
     try:
-        return pipe(text)
+        chunks = chunk_text(text)
+        results = []
+        for chunk in chunks:
+            res = pipe(chunk)
+            if isinstance(res, list):
+                results.extend(res)
+        return results
     except Exception as e:
         logger.error(f"NER extraction failed: {e}")
         return []
@@ -66,13 +88,63 @@ def extract_entities(text: str) -> list:
 
 def extract_skills(text: str) -> list:
     """
-    Extracts skills from the text.
+    Extracts skills from the text in chunks.
     """
     pipe = get_skill_pipeline()
     if not pipe or not text.strip():
         return []
     try:
-        return pipe(text)
+        chunks = chunk_text(text)
+        results = []
+        for chunk in chunks:
+            res = pipe(chunk)
+            if isinstance(res, list):
+                results.extend(res)
+        return results
     except Exception as e:
         logger.error(f"Skill extraction failed: {e}")
         return []
+
+
+def extract_clean_entities(text: str) -> dict[str, list[str]]:
+    """
+    Executes NER pipeline and extracts unique clean entity groups.
+    Normalizes 'entity' vs 'entity_group' keys and strips 'B-'/'I-' prefixes.
+    """
+    raw_results = extract_entities(text)
+    entities = {}
+    for item in raw_results:
+        # Fallback safety maps for entity labels and word/text values
+        label = item.get("entity_group") or item.get("entity")
+        word = item.get("word") or item.get("text")
+        if not label or not word:
+            continue
+        
+        # Strip B-/I- prefixes
+        label = label.replace("B-", "").replace("I-", "").strip().upper()
+        word = word.strip()
+        if word:
+            if label not in entities:
+                entities[label] = []
+            if word not in entities[label]:
+                entities[label].append(word)
+    return entities
+
+
+def extract_clean_skills(text: str) -> list[str]:
+    """
+    Executes Skills pipeline and returns unique normalized skill names.
+    Normalizes 'entity' vs 'entity_group' keys and strips 'B-'/'I-' prefixes.
+    """
+    raw_results = extract_skills(text)
+    skills = []
+    for item in raw_results:
+        label = item.get("entity_group") or item.get("entity")
+        word = item.get("word") or item.get("text")
+        if not label or not word:
+            continue
+        
+        word = word.strip()
+        if word and word not in skills:
+            skills.append(word)
+    return skills

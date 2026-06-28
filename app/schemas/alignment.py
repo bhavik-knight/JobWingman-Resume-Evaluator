@@ -58,6 +58,12 @@ class ParseResponse(BaseModel):
     structured: StructuredResume | None = None
 
 
+class ParseRawResponse(BaseModel):
+    rawText: str
+    markdown: str
+    links: list[dict]
+
+
 class EvaluateRequest(BaseModel):
     parsedResume: ParseResponse
     jobDescription: str

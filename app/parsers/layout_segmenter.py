@@ -1,7 +1,7 @@
 import logging
 import re
 import io
-import pypdf
+import pymupdf
 from app.parsers.profile_normalizer import clean_social_placeholder
 
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.layout_segmenter")
@@ -9,17 +9,17 @@ logger = logging.getLogger("jobwingman-resume-evaluator.parsers.layout_segmenter
 
 def extract_clean_markdown(file_bytes: bytes) -> str:
     """
-    Uses pypdf to extract clean text streams from binary file bytes without
-    layout tables or formatting pipes.
+    Uses pymupdf to extract clean text streams and interactive annotation links
+    from binary file bytes without layout tables or formatting pipes.
     """
     try:
-        pdf_file = io.BytesIO(file_bytes)
-        reader = pypdf.PdfReader(pdf_file)
+        doc = pymupdf.open(stream=file_bytes, filetype="pdf")
         
         extracted_lines = []
-        for page in reader.pages:
+        for page in doc:
             try:
-                text = page.extract_text()
+                # 1. Standard text canvas extraction
+                text = page.get_text()
                 if text:
                     for line in text.split("\n"):
                         clean_line = line.strip()
@@ -27,9 +27,37 @@ def extract_clean_markdown(file_bytes: bytes) -> str:
                             extracted_lines.append(clean_line)
             except Exception as page_err:
                 logger.warning(f"Failed to extract text from page: {page_err}")
-        return "\n".join(extracted_lines)
+                
+        # 2. Extract hypermedia links using standalone link extractor
+        links = []
+        try:
+            from app.parsers.link_extractor import extract_links
+            links = extract_links(file_bytes)
+            for link in links:
+                url = link.get("url")
+                text = link.get("text")
+                if url:
+                    if text:
+                        extracted_lines.append(f"[{text}]({url})")
+                    else:
+                        extracted_lines.append(url)
+        except Exception as link_err:
+            logger.warning(f"Standalone link extraction failed: {link_err}")
+            
+        raw_text = "\n".join(extracted_lines)
+        
+        # Print raw text and links directly to console
+        print("\n" + "=" * 40 + " PARSER EXTRACTED RAW TEXT & LINKS " + "=" * 40)
+        print(f"--- Raw Text Length: {len(raw_text)} ---")
+        print(f"--- First 500 characters ---\n{raw_text[:500]}")
+        print("\n--- Extracted Links ---")
+        for link in links:
+            print(f"Page {link.get('page')}: {link.get('url')} ({link.get('type')}) - Label: {link.get('text')}")
+        print("=" * 115 + "\n")
+        
+        return raw_text
     except Exception as e:
-        logger.error(f"Failed to parse PDF bytes cleanly with pypdf: {e}")
+        logger.error(f"Failed to parse PDF bytes cleanly with pymupdf: {e}")
         return ""
 
 

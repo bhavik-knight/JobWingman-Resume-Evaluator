@@ -65,3 +65,23 @@ def test_parse_resume_conversion_failure(mock_converter, client):
     response = client.post("/api/v1/parse", files=files)
     assert response.status_code == 500
     assert "Parsing failure" in response.json()["detail"]
+
+
+@patch("app.parsers.layout_segmenter.extract_clean_markdown")
+@patch("app.parsers.link_extractor.extract_links")
+def test_parse_resume_raw_success(mock_extract_links, mock_extract_markdown, client):
+    mock_extract_markdown.return_value = "This is raw text on page."
+    mock_extract_links.return_value = [
+        {"url": "https://linkedin.com/in/test", "type": "linkedin", "page": 1, "text": "LinkedIn"}
+    ]
+
+    file_content = b"%PDF-1.4 dummy content"
+    files = {"file": ("resume.pdf", io.BytesIO(file_content), "application/pdf")}
+
+    response = client.post("/api/v1/parse-raw", files=files)
+    assert response.status_code == 200
+    json_resp = response.json()
+    assert json_resp["rawText"] == "This is raw text on page."
+    assert len(json_resp["links"]) == 1
+    assert json_resp["links"][0]["url"] == "https://linkedin.com/in/test"
+    assert json_resp["links"][0]["text"] == "LinkedIn"
