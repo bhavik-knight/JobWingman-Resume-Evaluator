@@ -104,17 +104,16 @@ async def parse_resume_raw(file: UploadFile = File(...)):
     try:
         content = await file.read()
         
-        # 1. Extract markdown / raw text via layout segmenter
+        # 1. Extract raw text via layout segmenter
         from app.parsers.layout_segmenter import extract_clean_markdown
-        markdown_content = extract_clean_markdown(content)
+        raw_text = extract_clean_markdown(content)
         
         # 2. Extract links via link_extractor
         from app.parsers.link_extractor import extract_links
         links = extract_links(content)
         
         return ParseRawResponse(
-            rawText=markdown_content,
-            markdown=markdown_content,
+            rawText=raw_text,
             links=links
         )
     except Exception as e:

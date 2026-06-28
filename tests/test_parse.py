@@ -82,6 +82,7 @@ def test_parse_resume_raw_success(mock_extract_links, mock_extract_markdown, cli
     assert response.status_code == 200
     json_resp = response.json()
     assert json_resp["rawText"] == "This is raw text on page."
+    assert "markdown" not in json_resp
     assert len(json_resp["links"]) == 1
     assert json_resp["links"][0]["url"] == "https://linkedin.com/in/test"
     assert json_resp["links"][0]["text"] == "LinkedIn"

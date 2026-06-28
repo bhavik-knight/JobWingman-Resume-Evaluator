@@ -60,7 +60,6 @@ class ParseResponse(BaseModel):
 
 class ParseRawResponse(BaseModel):
     rawText: str
-    markdown: str
     links: list[dict]
 
 
