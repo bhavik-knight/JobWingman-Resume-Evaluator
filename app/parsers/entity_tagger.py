@@ -50,7 +50,7 @@ def get_skill_pipeline():
     return _skill_pipeline
 
 
-def chunk_text(text: str, max_words: int = 300, overlap: int = 50) -> list[str]:
+def chunk_text(text: str, max_words: int = 150, overlap: int = 30) -> list[str]:
     """
     Splits text into overlapping sliding window chunks to respect the 512-token ceiling.
     """
@@ -77,7 +77,7 @@ def extract_entities(text: str) -> list:
         chunks = chunk_text(text)
         results = []
         for chunk in chunks:
-            res = pipe(chunk)
+            res = pipe(chunk, truncation=True, max_length=512)
             if isinstance(res, list):
                 results.extend(res)
         return results
@@ -97,7 +97,7 @@ def extract_skills(text: str) -> list:
         chunks = chunk_text(text)
         results = []
         for chunk in chunks:
-            res = pipe(chunk)
+            res = pipe(chunk, truncation=True, max_length=512)
             if isinstance(res, list):
                 results.extend(res)
         return results

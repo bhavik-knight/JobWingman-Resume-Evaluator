@@ -72,7 +72,7 @@ def test_extract_clean_entities_and_skills(monkeypatch):
     called_chunks = []
     
     def mock_get_pipeline(model_name, task="ner"):
-        def pipe(chunk_text):
+        def pipe(chunk_text, *args, **kwargs):
             called_chunks.append(chunk_text)
             if "skill" in model_name:
                 return [
