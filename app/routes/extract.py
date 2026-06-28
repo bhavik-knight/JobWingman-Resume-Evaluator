@@ -215,7 +215,7 @@ async def extract_structured(
         llm_data = inject_links_to_structured_data(llm_data, links_list)
         
         # Clean duration formats
-        from app.parsers.profile_normalizer import clean_duration
+        from app.parsers.profile_normalizer import clean_duration, format_markdown_links
         for exp in llm_data["ProfessionalExperience"]:
             if isinstance(exp, dict):
                 exp["duration"] = clean_duration(exp.get("duration", ""))
@@ -223,6 +223,7 @@ async def extract_structured(
             if isinstance(vol, dict):
                 vol["duration"] = clean_duration(vol.get("duration", ""))
                 
+        llm_data = format_markdown_links(llm_data)
         return ExtractStructuredResponse.model_validate(llm_data)
         
     except Exception as e:

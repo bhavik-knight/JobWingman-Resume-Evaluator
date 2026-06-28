@@ -271,6 +271,9 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
                 final_data["name"] = line.replace("# ", "").strip()
                 break
 
+    from app.parsers.profile_normalizer import format_markdown_links
+    final_data = format_markdown_links(final_data)
+
     try:
         validated = StructuredResume.model_validate(final_data)
         validated_dict = validated.dict()

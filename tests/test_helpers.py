@@ -151,3 +151,28 @@ def test_clean_email():
     assert clean_email("no-email-here") == "no-email-here"
     assert clean_email(None) == ""
 
+
+def test_format_markdown_links():
+    from app.parsers.profile_normalizer import format_markdown_links
+    raw_data = {
+        "linkedin": "https://linkedin.com/in/bhavikbhagat",
+        "github": "https://github.com/bhavik-knight",
+        "portfolio": "https://bhavikbhagat.netlify.app",
+        "projects": [
+            {
+                "title": "My Awesome Project",
+                "links": [
+                    "https://github.com/bhavik-knight/project",
+                    "https://my-dashboard.tableau.com/dashboard"
+                ]
+            }
+        ]
+    }
+    
+    formatted = format_markdown_links(raw_data)
+    assert formatted["linkedin"] == "[LinkedIn](https://linkedin.com/in/bhavikbhagat)"
+    assert formatted["github"] == "[GitHub](https://github.com/bhavik-knight)"
+    assert formatted["portfolio"] == "[Portfolio](https://bhavikbhagat.netlify.app)"
+    assert formatted["projects"][0]["links"][0] == "[Source Code](https://github.com/bhavik-knight/project)"
+    assert formatted["projects"][0]["links"][1] == "[Project Dashboard](https://my-dashboard.tableau.com/dashboard)"
+

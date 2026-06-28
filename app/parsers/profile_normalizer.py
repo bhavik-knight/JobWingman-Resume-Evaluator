@@ -116,3 +116,52 @@ def clean_email(email_str: str | None) -> str:
     except Exception as e:
         logger.warning(f"Error occurred during email cleaning: {e}")
         return email_str
+
+
+def format_markdown_links(final_data: dict) -> dict:
+    """
+    Formulates contact details and project links into Markdown [Label](URL) style
+    for downstream Typst markdown compilation.
+    """
+    try:
+        # 1. Transform Global Contact Links
+        for key, label in [("linkedin", "LinkedIn"), ("github", "GitHub"), ("portfolio", "Portfolio")]:
+            val = final_data.get(key)
+            if val and isinstance(val, str) and val.strip():
+                val_strip = val.strip()
+                if not (val_strip.startswith("[") and "]" in val_strip and "(" in val_strip):
+                    final_data[key] = f"[{label}]({val_strip})"
+            else:
+                final_data[key] = ""
+
+        # 2. Transform Nested Project Links
+        projects_key = "projects" if "projects" in final_data else "Projects"
+        if projects_key in final_data and isinstance(final_data[projects_key], list):
+            for proj in final_data[projects_key]:
+                if not isinstance(proj, dict):
+                    continue
+                p_links = proj.get("links", [])
+                p_title = proj.get("title", "Project")
+                if not isinstance(p_links, list):
+                    p_links = [p_links] if p_links else []
+                
+                formatted_links = []
+                for link in p_links:
+                    if not isinstance(link, str) or not link.strip():
+                        continue
+                    link_strip = link.strip()
+                    if link_strip.startswith("[") and "]" in link_strip and "(" in link_strip:
+                        formatted_links.append(link_strip)
+                    else:
+                        if "github.com" in link_strip.lower():
+                            label = "Source Code"
+                        elif "tableau.com" in link_strip.lower() or "dashboard" in link_strip.lower():
+                            label = "Project Dashboard"
+                        else:
+                            label = f"{p_title} Link"
+                        formatted_links.append(f"[{label}]({link_strip})")
+                proj["links"] = formatted_links
+    except Exception as e:
+        logger.warning(f"Error in format_markdown_links: {e}")
+    return final_data
+
