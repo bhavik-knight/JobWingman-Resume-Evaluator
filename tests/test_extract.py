@@ -63,7 +63,7 @@ def test_extract_structured_success(mock_query, mock_skills, mock_entities, clie
     assert response.status_code == 200
     json_resp = response.json()
     assert json_resp["name"] == "Bhavik Bhagat"
-    assert json_resp["email"] == "[bhavik@smu.ca](mailto:bhavik@smu.ca)"
+    assert json_resp["email"] == "bhavik@smu.ca"
     assert json_resp["seniority_level"] == "Mid-Level"  # 2020 - 2024 (4 years) => Mid-Level
     assert len(json_resp["Projects"]) == 1
     assert "tableau.com" in json_resp["Projects"][0]["links"][0]

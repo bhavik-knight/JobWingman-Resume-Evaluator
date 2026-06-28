@@ -159,7 +159,7 @@ https://bhavikbhagat.netlify.app
         """
         
         res = extract_structured_from_markdown(raw_markdown)
-        assert res["email"] == "[bhavik.kantilal.bhagat@smu.ca](mailto:bhavik.kantilal.bhagat@smu.ca)"
+        assert res["email"] == "bhavik.kantilal.bhagat@smu.ca"
         assert res["linkedin"] == "[LinkedIn](https://linkedin.com/in/bhavikbhagat)"
         assert res["github"] == "[GitHub](https://github.com/bhavik-knight)"
         assert res["portfolio"] == "[Portfolio](https://bhavikbhagat.netlify.app)"

@@ -134,6 +134,11 @@ def format_markdown_links(final_data: dict) -> dict:
             else:
                 final_data[key] = ""
 
+        # 1.5 Sanitize the Email Field
+        for email_key in ["email", "Email"]:
+            if email_key in final_data:
+                final_data[email_key] = clean_email(final_data[email_key])
+
         # 2. Transform Nested Project Links
         projects_key = "projects" if "projects" in final_data else "Projects"
         if projects_key in final_data and isinstance(final_data[projects_key], list):

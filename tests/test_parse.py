@@ -16,7 +16,7 @@ def test_parse_resume_success(mock_extract, mock_converter, client):
     # Setup mock structured extraction output
     mock_structured = {
         "name": "John Doe",
-        "email": "[john@doe.com](mailto:john@doe.com)",
+        "email": "john@doe.com",
         "phone": "123-456-7890",
         "linkedin": "",
         "github": "",
@@ -40,7 +40,7 @@ def test_parse_resume_success(mock_extract, mock_converter, client):
     json_resp = response.json()
     assert json_resp["markdown"] == "# John Doe\nEmail: john@doe.com"
     assert json_resp["structured"]["name"] == "John Doe"
-    assert json_resp["structured"]["email"] == "[john@doe.com](mailto:john@doe.com)"
+    assert json_resp["structured"]["email"] == "john@doe.com"
     assert json_resp["structured"]["skills"][0]["category"] == "Languages"
     assert "Python" in json_resp["structured"]["skills"][0]["items"]
 

@@ -120,6 +120,24 @@ def fallback_resume_parse(markdown_text: str) -> dict:
     }
 
 
+def fallback_extract_year(edu_item: dict, education_str: str) -> str:
+    school = edu_item.get("school", "")
+    degree = edu_item.get("degree", "")
+    if not school or school == "Not Specified":
+        return edu_item.get("year") or "Not Specified"
+        
+    lines = education_str.split("\n")
+    for line in lines:
+        if school.lower() in line.lower() or (degree and degree.lower() in line.lower()):
+            date_match = re.search(
+                r"((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*-\s*(?:Present|\d{4})|\d{4}\s*-\s*(?:Present|\d{4})|\b\d{4}\b)",
+                line, re.IGNORECASE
+            )
+            if date_match:
+                return date_match.group(0).strip()
+    return edu_item.get("year") or "Not Specified"
+
+
 def extract_structured_from_markdown(markdown_text: str, sections_list: list = None, log_state: dict = None, doc = None) -> dict:
     """
     Orchestration pass using qwen2.5:7b for structured sub-loops.
@@ -129,7 +147,8 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
     segments = segment_markdown(markdown_text)
     
     base_model = "qwen2.5:7b"
-    edu_data = query_sub_loop(read_prompt("sub_education.md"), segments["education_str"], "education", target_model=base_model)
+    edu_prompt = read_prompt("sub_education.md") + "\n\nCRITICAL: Firmly extract the timeline parameters (e.g., 'Sep 2025 - Present' or years like '2020 - 2024') for every school node. The 'year' field must never be left null or empty if chronological dates/timelines are visible adjacent to the academic institution strings in the text."
+    edu_data = query_sub_loop(edu_prompt, segments["education_str"], "education", target_model=base_model)
     proj_data = query_sub_loop(read_prompt("sub_projects.md"), segments["projects_str"], "projects", target_model=base_model)
     skills_data = query_sub_loop(read_prompt("sub_skills.md"), segments["skills_str"], "skills", target_model=base_model)
     
@@ -189,6 +208,10 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
     for fld in ["education", "experience", "volunteer", "projects", "skills", "summary"]:
         if final_data.get(fld) is None:
             final_data[fld] = []
+
+    for edu in final_data.get("education", []):
+        if not edu.get("year") or edu.get("year") == "Not Specified":
+            edu["year"] = fallback_extract_year(edu, segments.get("education_str", ""))
             
     for exp in final_data["experience"]:
         exp["duration"] = clean_duration(exp.get("duration", ""))
