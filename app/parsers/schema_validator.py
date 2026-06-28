@@ -18,8 +18,8 @@ def query_sub_loop(system_prompt: str, user_content: str, label: str, target_mod
     """
     if not user_content.strip() or user_content.strip().lower() == "none":
         return {}
-    default_model = os.getenv("LLM_MODEL", "qwen2.5:3b")
-    models_to_try = [m for m in [target_model, "qwen2.5:3b", "qwen3.5:9b", default_model] if m]
+    default_model = os.getenv("LLM_MODEL", "llama3.1:8b")
+    models_to_try = [m for m in [target_model, "llama3.1:8b", "qwen2.5:7b", default_model] if m]
     custom_timeout = httpx.Timeout(120.0, connect=10.0, read=120.0, write=10.0)
     for model_name in models_to_try:
         try:
@@ -155,7 +155,7 @@ def fallback_extract_year(edu_item: dict, education_str: str) -> str:
     return edu_item.get("year") or "Not Specified"
 
 
-def extract_structured_from_markdown(markdown_text: str, sections_list: list = None, log_state: dict = None, doc = None) -> dict:
+def extract_structured_from_markdown(markdown_text: str, sections_list: list = None, log_state: dict = None, doc = None, model_target: str = "qwen2.5:7b") -> dict:
     """
     Orchestration pass using qwen2.5:7b for structured sub-loops.
     """
@@ -163,7 +163,7 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
     markdown_text = preprocess_scrambled_layout(markdown_text)
     segments = segment_markdown(markdown_text)
     
-    base_model = PARSING_MODEL
+    base_model = model_target
     edu_prompt = read_prompt("sub_education.md") + "\n\nCRITICAL: Firmly extract the timeline parameters (e.g., 'Sep 2025 - Present' or years like '2020 - 2024') for every school node. The 'year' field must never be left null or empty if chronological dates/timelines are visible adjacent to the academic institution strings in the text."
     edu_data = query_sub_loop(edu_prompt, segments["education_str"], "education", target_model=base_model)
     proj_data = query_sub_loop(read_prompt("sub_projects.md"), segments["projects_str"], "projects", target_model=base_model)

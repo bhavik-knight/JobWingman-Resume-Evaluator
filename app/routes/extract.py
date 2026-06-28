@@ -161,7 +161,8 @@ def inject_links_to_structured_data(data: dict, links: list[dict]) -> dict:
 @router.post("/extract-structured", response_model=ExtractStructuredResponse)
 async def extract_structured(
     rawText: str = Form(..., description="The raw resume text stream"),
-    links: str = Form("[]", description="JSON array string of extracted links, e.g. []")
+    links: str = Form("[]", description="JSON array string of extracted links, e.g. []"),
+    model_target: str = Form("qwen2.5:7b", description="Dynamic target model name")
 ):
     logger.info("Received request for /api/v1/extract-structured")
     
@@ -191,7 +192,7 @@ async def extract_structured(
         user_content = f"Raw Resume Text:\n{rawText}\n\nGlobal Entity Pool:\n{json.dumps(global_entity_pool, indent=2)}"
         
         from app.parsers.schema_validator import query_sub_loop
-        llm_data = query_sub_loop(SYSTEM_PROMPT, user_content, "structured_extraction", target_model=PARSING_MODEL)
+        llm_data = query_sub_loop(SYSTEM_PROMPT, user_content, "structured_extraction", target_model=model_target)
         
         if not llm_data:
             llm_data = {}
