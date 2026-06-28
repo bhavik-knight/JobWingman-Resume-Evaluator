@@ -11,7 +11,6 @@ from app.parsers.entity_tagger import extract_clean_entities, extract_clean_skil
 
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.schema_validator")
 
-
 def query_sub_loop(system_prompt: str, user_content: str, label: str, target_model: str = None) -> dict:
     """
     Helper to execute an independent extraction loop targeting a specific text block.
@@ -24,17 +23,21 @@ def query_sub_loop(system_prompt: str, user_content: str, label: str, target_mod
     for model_name in models_to_try:
         try:
             logger.info(f"Querying Ollama sub-loop (model: {model_name}) for '{label}'")
+            use_json_format = not ("qwen3.5" in model_name.lower() or "r1" in model_name.lower())
+            payload = {
+                "model": model_name,
+                "system": system_prompt,
+                "prompt": user_content,
+                "stream": False,
+                "options": {"temperature": 0.0, "num_ctx": 8192, "num_predict": 4096}
+            }
+            if use_json_format:
+                payload["format"] = "json"
+
             with httpx.Client(timeout=custom_timeout) as client:
                 response = client.post(
                     f"{LLM_API_URL}/api/generate",
-                    json={
-                        "model": model_name,
-                        "system": system_prompt,
-                        "prompt": user_content,
-                        "stream": False,
-                        "options": {"temperature": 0.0, "num_ctx": 8192, "num_predict": 4096},
-                        "format": "json"
-                    }
+                    json=payload
                 )
                 if response.status_code == 200:
                     content = response.json()["response"].strip()
@@ -46,7 +49,6 @@ def query_sub_loop(system_prompt: str, user_content: str, label: str, target_mod
         except Exception as e:
             logger.warning(f"Ollama sub-loop query failed for model '{model_name}' on '{label}': {e}")
     return {}
-
 
 
 def fallback_resume_parse(markdown_text: str) -> dict:
@@ -88,7 +90,6 @@ def fallback_resume_parse(markdown_text: str) -> dict:
         "skills": skills, "experience": experience, "education": education, "volunteer": [], "projects": []
     }
 
-
 def fallback_extract_year(edu_item: dict, education_str: str) -> str:
     school = edu_item.get("school", "")
     degree = edu_item.get("degree", "")
@@ -122,7 +123,6 @@ def fallback_extract_year(edu_item: dict, education_str: str) -> str:
                 if date_match:
                     return date_match.group(0).strip()
     return edu_item.get("year") or "Not Specified"
-
 
 def extract_structured_from_markdown(markdown_text: str, sections_list: list = None, log_state: dict = None, doc = None, model_target: str = "qwen2.5:7b") -> dict:
     """
