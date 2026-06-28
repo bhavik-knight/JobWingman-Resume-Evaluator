@@ -91,7 +91,7 @@ SYSTEM_PROMPT = (
     "    {\n"
     '      "school": "School Name",\n'
     '      "degree": "Degree/Major or null",\n'
-    '      "year": "Graduation year or null"\n'
+    '      "year": "Graduation year or date range (e.g. Sep 2025 - Present) - MUST NOT be null if dates are present next to the school name"\n'
     "    }\n"
     "  ],\n"
     '  "Projects": [\n'
@@ -267,6 +267,16 @@ async def extract_structured(
                     "year": coerce_to_string(edu.get("year")) or None
                 })
         llm_data["Education"] = edu_list
+        
+        # Enforce education year fallback from raw text if missing
+        from app.parsers.schema_validator import fallback_extract_year
+        for edu in llm_data["Education"]:
+            if not edu.get("year") or edu.get("year") == "Not Specified":
+                year_fallback = fallback_extract_year(edu, rawText)
+                if year_fallback and year_fallback != "Not Specified":
+                    edu["year"] = year_fallback
+                else:
+                    edu["year"] = None
         
         # Ensure Projects matches list[ProjectItem]
         proj_list = []

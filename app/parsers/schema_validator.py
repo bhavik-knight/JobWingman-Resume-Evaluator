@@ -126,15 +126,32 @@ def fallback_extract_year(edu_item: dict, education_str: str) -> str:
     if not school or school == "Not Specified":
         return edu_item.get("year") or "Not Specified"
         
-    lines = education_str.split("\n")
-    for line in lines:
-        if school.lower() in line.lower() or (degree and degree.lower() in line.lower()):
+    def clean_comparison_str(s: str) -> str:
+        s = s.lower().replace("’", "'")
+        return re.sub(r"[^a-z0-9]", "", s)
+        
+    clean_school = clean_comparison_str(school)
+    clean_degree = clean_comparison_str(degree) if degree else ""
+        
+    lines = [l.strip() for l in education_str.split("\n") if l.strip()]
+    for idx, line in enumerate(lines):
+        clean_line = clean_comparison_str(line)
+        if (clean_school and clean_school in clean_line) or (clean_degree and clean_degree in clean_line):
             date_match = re.search(
-                r"((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*-\s*(?:Present|\d{4})|\d{4}\s*-\s*(?:Present|\d{4})|\b\d{4}\b)",
+                r"((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–—]\s*(?:Present|\d{4})|\d{4}\s*[-–—]\s*(?:Present|\d{4})|\b\d{4}\b)",
                 line, re.IGNORECASE
             )
             if date_match:
                 return date_match.group(0).strip()
+            # Look at next line as well
+            if idx + 1 < len(lines):
+                next_line = lines[idx + 1]
+                date_match = re.search(
+                    r"((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–—]\s*(?:Present|\d{4})|\d{4}\s*[-–—]\s*(?:Present|\d{4})|\b\d{4}\b)",
+                    next_line, re.IGNORECASE
+                )
+                if date_match:
+                    return date_match.group(0).strip()
     return edu_item.get("year") or "Not Specified"
 
 
