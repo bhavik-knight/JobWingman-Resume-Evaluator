@@ -116,18 +116,21 @@ class PDFLinkExtractor:
                 unique.append(link)
         return unique
 
+    @staticmethod
+    def extract_links(file_bytes: bytes) -> list[dict]:
+        """Extract links - returns list of dicts"""
+        extractor = PDFLinkExtractor()
+        links = extractor.extract(file_bytes)
+        return [
+            {
+                "url": l.url,
+                "type": l.link_type,
+                "page": l.page,
+                "text": l.label
+            }
+            for l in links
+        ]
 
-# Simple function API
-def extract_links(file_bytes: bytes) -> list[dict]:
-    """Extract links - returns list of dicts"""
-    extractor = PDFLinkExtractor()
-    links = extractor.extract(file_bytes)
-    return [
-        {
-            "url": l.url,
-            "type": l.link_type,
-            "page": l.page,
-            "text": l.label
-        }
-        for l in links
-    ]
+
+# Bind module level helper for backwards compatibility
+extract_links = PDFLinkExtractor.extract_links
