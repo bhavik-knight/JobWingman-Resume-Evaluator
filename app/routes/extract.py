@@ -296,7 +296,7 @@ async def extract_structured(
         llm_data["AwardsWorkshops"] = coerce_to_list_of_strings(llm_data.get("AwardsWorkshops"))
         
         # Calculate seniority level programmatically via date math
-        from app.parsers.schema_validator import compute_seniority_level
+        from app.parsers.profile_normalizer import compute_seniority_level
         llm_data["seniority_level"] = compute_seniority_level(llm_data["ProfessionalExperience"])
         
         # Inject links into projects or contact fields

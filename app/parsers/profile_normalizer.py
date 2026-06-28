@@ -170,3 +170,35 @@ def format_markdown_links(final_data: dict) -> dict:
         logger.warning(f"Error in format_markdown_links: {e}")
     return final_data
 
+
+def calculate_years_experience(experience_list: list) -> float:
+    """
+    Computes total years of experience by calculating date math over the experience nodes.
+    """
+    total_months = 0
+    for exp in experience_list:
+        duration = exp.get("duration", "")
+        if not duration:
+            continue
+        try:
+            years = re.findall(r"\b(19\d{2}|20\d{2})\b", duration)
+            if len(years) == 2:
+                total_months += max(0, (int(years[1]) - int(years[0])) * 12)
+            elif len(years) == 1:
+                y1 = int(years[0])
+                if any(kw in duration.lower() for kw in ["present", "current", "now"]):
+                    total_months += max(0, (2026 - y1) * 12)
+                else:
+                    total_months += 12
+        except Exception:
+            pass
+    return total_months / 12.0
+
+
+def compute_seniority_level(experience_list: list) -> str:
+    """
+    Computes candidate seniority level based on total experience years.
+    """
+    years = calculate_years_experience(experience_list)
+    return "Junior" if years < 2.0 else "Mid-Level" if years <= 5.0 else "Senior"
+
