@@ -21,17 +21,23 @@ def extract_clean_markdown(file_bytes: bytes) -> str:
                 # 1. Standard text canvas extraction
                 text = page.get_text()
                 if text:
+                    last_empty = False
                     for line in text.split("\n"):
                         clean_line = line.strip()
                         if clean_line:
                             extracted_lines.append(clean_line)
+                            last_empty = False
+                        else:
+                            if not last_empty:
+                                extracted_lines.append("")
+                                last_empty = True
             except Exception as page_err:
                 logger.warning(f"Failed to extract text from page: {page_err}")
                 
         # 2. Extract hypermedia links using standalone link extractor
         links = []
         try:
-            from app.parsers.link_extractor import extract_links
+            from app.extractor.link_extractor import extract_links
             links = extract_links(file_bytes)
             for link in links:
                 url = link.get("url")
@@ -198,7 +204,16 @@ def segment_markdown(markdown_text: str) -> dict:
                         is_section = True
                         break
                 if not is_section:
-                    for l_idx, _ in first_block:
+                    for l_idx, line_val in first_block:
+                        clean_l = re.sub(r"[\|\*\#\_\-\:]", "", line_val).strip()
+                        clean_l_lower = clean_l.lower()
+                        is_sec_hdr = False
+                        for sec, keywords in keywords_map.items():
+                            if clean_l_lower in keywords or any(clean_l_lower == kw for kw in keywords):
+                                is_sec_hdr = True
+                                break
+                        if is_sec_hdr:
+                            break
                         name_line_indices.add(l_idx)
                     name_found = True
                     

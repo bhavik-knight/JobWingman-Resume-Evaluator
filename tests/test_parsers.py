@@ -71,6 +71,11 @@ def test_run_scoring_evaluation(monkeypatch):
 def test_extract_clean_entities_and_skills(monkeypatch):
     called_chunks = []
     
+    # Reset lazy-loaded caches to prevent state pollution from other tests
+    import app.parsers.entity_tagger
+    monkeypatch.setattr(app.parsers.entity_tagger, "_ner_pipeline", None)
+    monkeypatch.setattr(app.parsers.entity_tagger, "_skill_pipeline", None)
+    
     def mock_get_pipeline(model_name, task="ner"):
         def pipe(chunk_text, *args, **kwargs):
             called_chunks.append(chunk_text)
@@ -142,12 +147,15 @@ def test_extract_structured_from_markdown_links(monkeypatch):
     
     with patch("app.parsers.schema_validator.query_sub_loop") as mock_query:
         mock_query.side_effect = [
-            {"education": []},
-            {"education": []},  # Llama 3.1:8b targeted pass
-            {"projects": []},
-            {"skills": []},
-            {"name": "Bhavik Bhagat", "email": ""},
-            {}
+            {"name": "Bhavik Bhagat", "email": ""},  # 1. metadata
+            {"ProfessionalExperience": []},          # 2. professional_experience
+            {"VolunteerExperience": []},             # 3. volunteer_experience
+            {"skills": []},                          # 4. skills
+            {"education": []},                       # 5. education
+            {"Projects": []},                        # 6. projects
+            {"AwardsWorkshops": []},                 # 7. awards
+            {"ExtraCurriculars": []},                 # 8. extracurriculars
+            {}                                       # 9. arbitrator
         ]
         
         raw_markdown = """
@@ -164,4 +172,64 @@ https://bhavikbhagat.netlify.app
         assert res["linkedin"] == "[LinkedIn](https://linkedin.com/in/bhavikbhagat)"
         assert res["github"] == "[GitHub](https://github.com/bhavik-knight)"
         assert res["portfolio"] == "[Portfolio](https://bhavikbhagat.netlify.app)"
+
+
+def test_awards_and_extracurriculars_empty_defaults():
+    from app.parsers.schema_validator import extract_structured_from_markdown
+    from unittest.mock import patch
+    
+    with patch("app.parsers.schema_validator.query_sub_loop") as mock_query:
+        mock_query.side_effect = [
+            {"name": "Test Candidate", "email": ""}, # 1. metadata
+            {"ProfessionalExperience": []},          # 2. professional_experience
+            {"VolunteerExperience": []},             # 3. volunteer_experience
+            {"skills": []},                          # 4. skills
+            {"education": []},                       # 5. education
+            {"Projects": []},                        # 6. projects
+            {"AwardsWorkshops": []},                 # 7. awards
+            {"ExtraCurriculars": []},                 # 8. extracurriculars
+            {}                                       # 9. arbitrator
+        ]
+        
+        res = extract_structured_from_markdown("# Test Candidate")
+        assert "AwardsWorkshops" in res
+        assert "ExtraCurriculars" in res
+        assert res["AwardsWorkshops"] == []
+        assert res["ExtraCurriculars"] == []
+
+
+def test_clean_hallucinated_links_from_fields():
+    from app.extractor.utils import clean_hallucinated_links_from_fields
+
+    mock_data = {
+        "Summary": [
+            "Experienced with [PowerBI](https://www.powerbi.com) and RAG.",
+            "Strong team lead."
+        ],
+        "VolunteerExperience": [
+            {
+                "company": "Not Specified",
+                "role": "Class Rep",
+                "description": [
+                    "[Assisted faculty](https://www.edx.org/)",
+                    "Worked with [MIT](https://www.mit.edu) curriculum."
+                ]
+            }
+        ]
+    }
+
+    verified_links = [
+        {"url": "https://www.powerbi.com", "text": "PowerBI"},
+        {"url": "https://www.mit.edu", "text": "MIT"}
+    ]
+
+    cleaned = clean_hallucinated_links_from_fields(mock_data, verified_links)
+
+    # PowerBI and MIT are verified, so they should remain as markdown links
+    assert "https://www.powerbi.com" in cleaned["Summary"][0]
+    assert "https://www.mit.edu" in cleaned["VolunteerExperience"][0]["description"][1]
+
+    # edX is not verified, so it should be stripped to its label text
+    assert cleaned["VolunteerExperience"][0]["description"][0] == "Assisted faculty"
+
 

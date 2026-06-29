@@ -1,4 +1,4 @@
-# app/parsers/link_extractor.py
+# app/extractor/link_extractor.py
 """Standalone PDF link extractor using PyMuPDF - zero impact on existing parser"""
 import pymupdf
 import re

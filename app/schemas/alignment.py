@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Section(BaseModel):
@@ -36,6 +36,19 @@ class EducationItem(BaseModel):
     year: str | None = None
 
 
+class AwardWorkshopItem(BaseModel):
+    title: str
+    date: Optional[str] = "Not Specified"
+    description: list[str] = Field(default_factory=list)
+
+
+class ExtraCurricularItem(BaseModel):
+    role: str
+    organization: str
+    duration: Optional[str] = "Not Specified"
+    description: list[str] = Field(default_factory=list)
+
+
 class StructuredResume(BaseModel):
     name: str
     email: str
@@ -49,6 +62,8 @@ class StructuredResume(BaseModel):
     volunteer: list[ExperienceItem]  # Added to capture volunteer roles
     projects: list[ProjectItem]      # Reintroduced projects
     skills: list[SkillCategory]      # Switched from flat list to categorized map
+    AwardsWorkshops: list[AwardWorkshopItem] = Field(default_factory=list)
+    ExtraCurriculars: list[ExtraCurricularItem] = Field(default_factory=list)
 
 
 class ParseResponse(BaseModel):

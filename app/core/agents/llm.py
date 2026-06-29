@@ -27,7 +27,7 @@ def query_llm(system_prompt: str, user_prompt: str, json_mode: bool = False) -> 
         response = httpx.post(
             f"{LLM_API_URL}/api/chat",
             json=payload,
-            timeout=120.0,
+            timeout=180.0,
         )
         if response.status_code == 200:
             result = response.json()

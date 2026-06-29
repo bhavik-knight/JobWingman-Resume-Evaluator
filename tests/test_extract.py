@@ -5,7 +5,7 @@ from unittest.mock import patch, MagicMock
 
 @patch("app.parsers.entity_tagger.extract_clean_entities")
 @patch("app.parsers.entity_tagger.extract_clean_skills")
-@patch("app.parsers.schema_validator.query_sub_loop")
+@patch("app.validators.llm_client.query_sub_loop")
 def test_extract_structured_success(mock_query, mock_skills, mock_entities, client):
     # Mock stage 1
     mock_entities.return_value = {
@@ -71,7 +71,7 @@ def test_extract_structured_success(mock_query, mock_skills, mock_entities, clie
 
 @patch("app.parsers.entity_tagger.extract_clean_entities")
 @patch("app.parsers.entity_tagger.extract_clean_skills")
-@patch("app.parsers.schema_validator.query_sub_loop")
+@patch("app.validators.llm_client.query_sub_loop")
 def test_extract_structured_coercion(mock_query, mock_skills, mock_entities, client):
     mock_entities.return_value = {}
     mock_skills.return_value = []
@@ -124,7 +124,85 @@ def test_extract_structured_coercion(mock_query, mock_skills, mock_entities, cli
     assert json_resp["ProfessionalExperience"][0]["description"] == ["Single description string instead of list"]
     assert json_resp["Skills"][0]["items"] == ["Python"]
     assert json_resp["Education"][0]["degree"] == "B.Sc. / M.Sc."
-    assert json_resp["AwardsWorkshops"] == ["Best project award"]
+    assert json_resp["AwardsWorkshops"] == [{"title": "Best project award", "date": "Not Specified", "description": []}]
+
+
+@patch("app.parsers.entity_tagger.extract_clean_entities")
+@patch("app.parsers.entity_tagger.extract_clean_skills")
+@patch("app.validators.llm_client.query_sub_loop")
+def test_extracurriculars_merged_into_volunteer(mock_query, mock_skills, mock_entities, client):
+    mock_entities.return_value = {}
+    mock_skills.return_value = []
+    
+    # We mock query_sub_loop to return different things for different sections.
+    # Order of queries in extract_all:
+    # 1. metadata
+    # 2. professional_experience
+    # 3. volunteer_experience
+    # 4. skills
+    # 5. education
+    # 6. projects
+    # 7. awards
+    # 8. extracurriculars
+    
+    queries = {
+        "metadata": {"name": "Bhavik Bhagat", "email": "bhavik@smu.ca"},
+        "professional_experience": {"ProfessionalExperience": []},
+        "volunteer_experience": {
+            "VolunteerExperience": [
+                {
+                    "company": "NGO Team",
+                    "role": "Volunteer Tutor",
+                    "duration": "2020",
+                    "description": ["Taught Python"]
+                }
+            ]
+        },
+        "skills": {"Skills": []},
+        "education": {"Education": []},
+        "projects": {"Projects": []},
+        "awards": {"AwardsWorkshops": []},
+        "extracurriculars": {
+            "ExtraCurriculars": [
+                {
+                    "role": "Class Representative",
+                    "organization": "Traditional Education",
+                    "duration": "2019 - 2020",
+                    "description": ["Acted as a liaison between students and faculty"]
+                }
+            ]
+        }
+    }
+    
+    def side_effect(prompt, text, section_key, *args, **kwargs):
+        return queries.get(section_key, {})
+        
+    mock_query.side_effect = side_effect
+    
+    payload = {
+        "rawText": "Bhavik Bhagat resume text...",
+        "links": "[]"
+    }
+    
+    response = client.post("/api/v1/extract-structured", data=payload)
+    assert response.status_code == 200
+    json_resp = response.json()
+    
+    # ExtraCurriculars should be returned as empty list
+    assert json_resp["ExtraCurriculars"] == []
+    
+    # Both NGO Team and Traditional Education should be in VolunteerExperience
+    vol_exp = json_resp["VolunteerExperience"]
+    assert len(vol_exp) == 2
+    
+    # Check details of merged item
+    tutor_item = next(x for x in vol_exp if x["company"] == "NGO Team")
+    class_rep_item = next(x for x in vol_exp if x["company"] == "Traditional Education")
+    
+    assert tutor_item["role"] == "Volunteer Tutor"
+    assert class_rep_item["role"] == "Class Representative"
+    assert class_rep_item["description"] == ["Acted as a liaison between students and faculty"]
+
 
 
 
