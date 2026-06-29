@@ -63,7 +63,7 @@ def test_run_scoring_evaluation(monkeypatch):
     )
     
     assert res["match_score"] == 75
-    assert called_model == "llama3.1:8b"
+    assert called_model == "qwen3-coder:latest"
     assert "SCORING CONSTRAINTS" in called_system
     assert "Do not default or anchor to 82%" in called_system
 

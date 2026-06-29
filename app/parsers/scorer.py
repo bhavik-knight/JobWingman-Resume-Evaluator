@@ -21,7 +21,7 @@ def run_scoring_evaluation(structured_resume_dict: dict, position: str, company:
         "- Ignore placeholders. Calculate alignment match score dynamically. Do not default or anchor to 82%.\n"
         "Return a minified raw JSON payload matching: match_score (int), summary_analysis (str), missing_keywords (list), tailoring_recommendations (list), suggestions (list)."
     )
-    model_name = os.getenv("LLM_GENERATIVE_MODEL", "llama3.1:8b")
+    model_name = os.getenv("LLM_GENERATIVE_MODEL", "qwen3-coder:latest")
     try:
         logger.info(f"Querying scoring evaluation (model: {model_name})")
         with httpx.Client(timeout=httpx.Timeout(120.0)) as client:

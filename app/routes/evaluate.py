@@ -1,3 +1,4 @@
+# app/routes/evaluate.py
 from datetime import datetime
 import json
 import logging
@@ -5,10 +6,11 @@ import os
 import re
 import tempfile
 from pathlib import Path
+from typing import Union
 
 import httpx
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from pydantic import TypeAdapter
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, Request
+from pydantic import BaseModel, TypeAdapter
 
 from app.config import LLM_API_URL, LLM_MODEL, converter
 from app.core.database import insert_parsing_log
@@ -20,9 +22,17 @@ from app.schemas.alignment import (
     UnifiedEvaluateResponse,
     StructuredResume,
 )
+from app.evaluate.evaluator_engine import compute_job_alignment
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.evaluate")
 router = APIRouter(prefix="/api/v1")
+
+
+from app.evaluate.schemas import (
+    SeniorityAlignment,
+    EvaluationRequest,
+    EvaluationResponse,
+)
 
 
 def normalize_date_string(date_str: str | None) -> str | None:
@@ -37,17 +47,55 @@ def normalize_date_string(date_str: str | None) -> str | None:
         return cleaned
 
 
-@router.post("/evaluate", response_model=UnifiedEvaluateResponse)
-async def evaluate_resume(
-    file: UploadFile = File(...),
-    position: str = Form(...),
-    company: str = Form(...),
-    job_description: str = Form(...),
-    job_posting_date: str = Form(...),
-    referral_name: str | None = Form(None),
-    referral_email: str | None = Form(None),
-    deadline: str | None = Form(None),
-):
+@router.post("/evaluate", response_model=Union[UnifiedEvaluateResponse, EvaluationResponse])
+async def evaluate_resume(request: Request):
+    content_type = request.headers.get("content-type", "")
+    
+    if "application/json" in content_type:
+        try:
+            body = await request.json()
+            req = EvaluationRequest(**body)
+            res = await compute_job_alignment(req.resume_data, req.job_description)
+            res.pop("markdown", None)
+            return EvaluationResponse(**res)
+        except Exception as e:
+            logger.exception("JSON evaluation request failed")
+            raise HTTPException(status_code=400, detail=f"Invalid JSON request: {str(e)}")
+            
+    # Fallback to multipart/form-data handler
+    try:
+        form = await request.form()
+        file = form.get("file")
+        position = form.get("position")
+        company = form.get("company")
+        job_description = form.get("job_description")
+        job_posting_date = form.get("job_posting_date")
+        referral_name = form.get("referral_name")
+        referral_email = form.get("referral_email")
+        deadline = form.get("deadline")
+
+        # Check required fields
+        if not file or not position or not company or not job_description or not job_posting_date:
+            raise HTTPException(status_code=422, detail="Missing required multipart/form-data fields")
+            
+        # Support both Starlette's UploadFile and other similar upload types
+        if not hasattr(file, "filename") or not hasattr(file, "read"):
+            raise HTTPException(status_code=422, detail="Invalid file upload")
+            
+        position = str(position)
+        company = str(company)
+        job_description = str(job_description)
+        job_posting_date = str(job_posting_date)
+        referral_name = str(referral_name) if referral_name else None
+        referral_email = str(referral_email) if referral_email else None
+        deadline = str(deadline) if deadline else None
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Failed to parse multipart/form-data request")
+        raise HTTPException(status_code=422, detail=f"Request parsing error: {str(e)}")
+
     logger.info("Processing unified evaluate request (multipart/form-data)")
 
     # Normalize dates safely without strict datetime validation crashes
@@ -123,6 +171,52 @@ async def evaluate_resume(
             job_description,
             LLM_API_URL
         )
+        # Defensive normalization for missing_keywords array
+        if "missing_keywords" in eval_data and isinstance(eval_data["missing_keywords"], list):
+            eval_data["missing_keywords"] = [
+                {"keyword": item, "category": "Core Requirement"} if isinstance(item, str) else item
+                for item in eval_data["missing_keywords"]
+            ]
+            
+            normalized_keywords = {}
+            for item in eval_data["missing_keywords"]:
+                if isinstance(item, dict):
+                    cat = item.get("category") or "Core Requirement"
+                    kw = item.get("keyword") or item.get("skills")
+                    if isinstance(kw, list):
+                        skills = kw
+                    else:
+                        skills = [str(kw)] if kw else []
+                    
+                    if cat not in normalized_keywords:
+                        normalized_keywords[cat] = []
+                    normalized_keywords[cat].extend(skills)
+            eval_data["missing_keywords"] = [
+                {"category": cat, "skills": list(set(skills))}
+                for cat, skills in normalized_keywords.items()
+            ]
+        
+        # Defensive normalization for suggestions array
+        if "suggestions" in eval_data and isinstance(eval_data["suggestions"], list):
+            eval_data["suggestions"] = [
+                {"text": item, "priority": "Medium"} if isinstance(item, str) else item
+                for item in eval_data["suggestions"]
+            ]
+            
+            normalized_suggestions = []
+            for item in eval_data["suggestions"]:
+                if isinstance(item, dict):
+                    content_val = item.get("text") or item.get("content") or ""
+                    priority_val = item.get("priority") or "Medium"
+                    normalized_suggestions.append({
+                        "regionId": str(item.get("regionId", "general")),
+                        "regionText": str(item.get("regionText", "resume")),
+                        "type": str(item.get("type", "ADD")),
+                        "content": str(content_val),
+                        "rationale": str(item.get("rationale", f"Priority: {priority_val}"))
+                    })
+            eval_data["suggestions"] = normalized_suggestions
+
         evaluation_metrics = EvaluationMetrics.model_validate(eval_data)
     except Exception as e:
         logger.exception("Failed to run alignment comparison scoring loop")
@@ -143,9 +237,12 @@ async def evaluate_resume(
         referral=JobReferral(name=ref_name, email=ref_email)
     )
 
-    return UnifiedEvaluateResponse(
-        job_metadata=job_metadata,
-        extracted_profile=structured_resume,
-        evaluation_metrics=evaluation_metrics,
-        markdown=markdown_content
-    )
+    response_data_dict = {
+        "job_metadata": job_metadata,
+        "extracted_profile": structured_resume,
+        "evaluation_metrics": evaluation_metrics,
+        "markdown": markdown_content
+    }
+    response_data_dict.pop("markdown", None)
+
+    return UnifiedEvaluateResponse(**response_data_dict)

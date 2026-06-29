@@ -225,3 +225,44 @@ def test_evaluate_resume_llm_failure_fallback(mock_run_scoring, mock_extract, mo
     # Should fallback to default score 50 and fallback message
     assert resp_json["evaluation_metrics"]["match_score"] == 50
     assert "Failed to generate alignment analysis" in resp_json["evaluation_metrics"]["summary_analysis"]
+
+
+@patch("app.routes.evaluate.compute_job_alignment")
+def test_evaluate_json_success(mock_alignment, client):
+    mock_alignment.return_value = {
+        "match_score": 85,
+        "hard_skills_score": 40,
+        "seniority_fit_score": 20,
+        "project_complexity_score": 15,
+        "metric_density_score": 10,
+        "seniority_alignment": {"matched": True, "reason": "Looks good"},
+        "core_skill_gaps": ["Go"],
+        "matched_strengths": ["Python"],
+        "analytical_summary": "Great fit"
+    }
+
+    payload = {
+        "resume_data": {
+            "name": "Bhavik Bhagat",
+            "skills": [{"category": "Languages", "items": ["Python"]}]
+        },
+        "job_description": "Looking for Python and Go developer"
+    }
+
+    response = client.post(
+        "/api/v1/evaluate",
+        json=payload
+    )
+
+    assert response.status_code == 200
+    resp_json = response.json()
+    assert resp_json["match_score"] == 85
+    assert resp_json["hard_skills_score"] == 40
+    assert resp_json["seniority_fit_score"] == 20
+    assert resp_json["project_complexity_score"] == 15
+    assert resp_json["metric_density_score"] == 10
+    assert resp_json["seniority_alignment"]["matched"] is True
+    assert resp_json["seniority_alignment"]["reason"] == "Looks good"
+    assert resp_json["core_skill_gaps"] == ["Go"]
+    assert resp_json["matched_strengths"] == ["Python"]
+    assert resp_json["analytical_summary"] == "Great fit"
