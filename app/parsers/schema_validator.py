@@ -196,9 +196,144 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
     
     final_data = arbitrator_data if arbitrator_data and (arbitrator_data.get("name") or arbitrator_data.get("skills")) else merged
     
+    # Defensive healing of the unstructured/varied LLM response structure
     for fld in ["education", "experience", "volunteer", "projects", "skills", "summary"]:
-        if final_data.get(fld) is None:
+        if not isinstance(final_data.get(fld), list):
             final_data[fld] = []
+
+    # Heal summary
+    final_data["summary"] = [str(s) for s in final_data["summary"] if s]
+
+    # Heal education
+    healed_education = []
+    for edu in final_data["education"]:
+        if isinstance(edu, str):
+            healed_education.append({"school": edu, "degree": None, "year": None})
+        elif isinstance(edu, dict):
+            school_val = edu.get("school") or edu.get("institution") or edu.get("university") or edu.get("college") or "Not Specified"
+            healed_education.append({
+                "school": str(school_val),
+                "degree": str(edu.get("degree")) if edu.get("degree") else None,
+                "year": str(edu.get("year")) if edu.get("year") else None
+            })
+    final_data["education"] = healed_education
+
+    # Heal experience
+    healed_experience = []
+    for exp in final_data["experience"]:
+        if isinstance(exp, str):
+            healed_experience.append({
+                "company": "Not Specified",
+                "role": "Not Specified",
+                "duration": "Not Specified",
+                "project_focus": None,
+                "description": [exp]
+            })
+        elif isinstance(exp, dict):
+            desc = exp.get("description", exp.get("bullets", exp.get("responsibilities", [])))
+            if isinstance(desc, str):
+                desc = [d.strip() for d in desc.split("\n") if d.strip()]
+            elif not isinstance(desc, list):
+                desc = [str(desc)] if desc else []
+            else:
+                desc = [str(d) for d in desc if d]
+
+            healed_experience.append({
+                "company": str(exp.get("company") or "Not Specified"),
+                "role": str(exp.get("role") or "Not Specified"),
+                "duration": str(exp.get("duration") or "Not Specified"),
+                "project_focus": str(exp.get("project_focus")) if exp.get("project_focus") else None,
+                "description": desc
+            })
+    final_data["experience"] = healed_experience
+
+    # Heal volunteer
+    healed_volunteer = []
+    for vol in final_data["volunteer"]:
+        if isinstance(vol, str):
+            healed_volunteer.append({
+                "company": "Not Specified",
+                "role": "Not Specified",
+                "duration": "Not Specified",
+                "project_focus": None,
+                "description": [vol]
+            })
+        elif isinstance(vol, dict):
+            desc = vol.get("description", vol.get("bullets", vol.get("responsibilities", [])))
+            if isinstance(desc, str):
+                desc = [d.strip() for d in desc.split("\n") if d.strip()]
+            elif not isinstance(desc, list):
+                desc = [str(desc)] if desc else []
+            else:
+                desc = [str(d) for d in desc if d]
+
+            healed_volunteer.append({
+                "company": str(vol.get("company") or "Not Specified"),
+                "role": str(vol.get("role") or "Not Specified"),
+                "duration": str(vol.get("duration") or "Not Specified"),
+                "project_focus": str(vol.get("project_focus")) if vol.get("project_focus") else None,
+                "description": desc
+            })
+    final_data["volunteer"] = healed_volunteer
+
+    # Heal skills
+    healed_skills = []
+    for sk in final_data["skills"]:
+        if isinstance(sk, dict):
+            cat = sk.get("category") or sk.get("name") or "Skills"
+            items = sk.get("items") or sk.get("skills", sk.get("list", []))
+            if isinstance(items, str):
+                items = [i.strip() for i in re.split(r'[,|;]', items) if i.strip()]
+            elif not isinstance(items, list):
+                items = [str(items)] if items else []
+            else:
+                items = [str(i) for i in items if i]
+            healed_skills.append({
+                "category": str(cat),
+                "items": items
+            })
+        elif isinstance(sk, str):
+            if ":" in sk:
+                cat, items_str = sk.split(":", 1)
+                items = [item.strip() for item in re.split(r'[,|;]', items_str) if item.strip()]
+                healed_skills.append({
+                    "category": cat.strip(),
+                    "items": items
+                })
+            else:
+                items = [item.strip() for item in re.split(r'[,|;]', sk) if item.strip()]
+                healed_skills.append({
+                    "category": "Skills",
+                    "items": items
+                })
+    final_data["skills"] = healed_skills
+
+    # Heal projects
+    healed_projects = []
+    for proj in final_data["projects"]:
+        if isinstance(proj, dict):
+            title = proj.get("title") or "Not Specified"
+            context = proj.get("context")
+            bullets = proj.get("accomplishment_statements", proj.get("bullets", proj.get("description", [])))
+            if isinstance(bullets, str):
+                bullets = [b.strip() for b in bullets.split("\n") if b.strip()]
+            elif not isinstance(bullets, list):
+                bullets = [str(bullets)] if bullets else []
+            else:
+                bullets = [str(b) for b in bullets if b]
+            
+            links = proj.get("links", [])
+            if not isinstance(links, list):
+                links = [links] if links else []
+            links = [str(l) for l in links if l]
+
+            healed_projects.append({
+                "title": str(title),
+                "context": str(context) if context else None,
+                "accomplishment_statements": bullets,
+                "links": links
+            })
+    final_data["projects"] = healed_projects
 
     for edu in final_data.get("education", []):
         if not edu.get("year") or edu.get("year") == "Not Specified":
