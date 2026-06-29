@@ -15,7 +15,7 @@ logger = logging.getLogger("jobwingman-resume-evaluator")
 # LLM Configurations
 LLM_API_URL = os.getenv("LLM_API_URL", "http://localhost:11434")
 LLM_MODEL = os.getenv("LLM_MODEL", "llama3.1:8b")
-PARSING_MODEL = os.getenv("PARSING_MODEL", "qwen3.5:9b")
+PARSING_MODEL = os.getenv("PARSING_MODEL", "qwen2.5:7b")
 
 
 class MockDocument:

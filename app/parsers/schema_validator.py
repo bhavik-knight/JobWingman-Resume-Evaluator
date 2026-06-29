@@ -17,8 +17,12 @@ def query_sub_loop(system_prompt: str, user_content: str, label: str, target_mod
     """
     if not user_content.strip() or user_content.strip().lower() == "none":
         return {}
+    primary = target_model or "qwen2.5:7b"
+    fallback = "llama3.1:8b" if "qwen2.5" in primary else "qwen2.5:7b"
+    models_to_try = [primary, fallback]
     default_model = os.getenv("LLM_MODEL", "llama3.1:8b")
-    models_to_try = [m for m in [target_model, "llama3.1:8b", "qwen2.5:7b", default_model] if m]
+    if default_model not in models_to_try:
+        models_to_try.append(default_model)
     custom_timeout = httpx.Timeout(120.0, connect=10.0, read=120.0, write=10.0)
 
     clean_sys = re.sub(
@@ -133,7 +137,6 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
     from app.parsers.layout_segmenter import preprocess_scrambled_layout, segment_markdown
     markdown_text = preprocess_scrambled_layout(markdown_text)
     segments = segment_markdown(markdown_text)
-    
     base_model = model_target
     edu_prompt = read_prompt("sub_education.md") + "\n\nCRITICAL: Firmly extract the timeline parameters (e.g., 'Sep 2025 - Present' or years like '2020 - 2024') for every school node. The 'year' field must never be left null or empty if chronological dates/timelines are visible adjacent to the academic institution strings in the text."
     edu_data = query_sub_loop(edu_prompt, segments["education_str"], "education", target_model=base_model)
@@ -259,20 +262,17 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
             stmt = re.sub(r"^[-:\s]+|[-:\s]+$", "", stmt).strip()
             if stmt:
                 clean_statements.append(stmt)
-                
         projects_list.append({
             "title": p_title, "context": p_context,
             "accomplishment_statements": clean_statements, "links": p_links
         })
     final_data["projects"] = projects_list
-    
     if not final_data.get("email"):
         m = re.search(r"[\w\.-]+@[\w\.-]+\.\w+", markdown_text)
         if m:
             final_data["email"] = m.group(0)
     if final_data.get("email") and not final_data["email"].startswith("["):
         final_data["email"] = f"[{final_data['email']}](mailto:{final_data['email']})"
-        
     if not final_data.get("phone"):
         m = re.search(r"\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}", markdown_text)
         if m:
@@ -282,10 +282,8 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
             if line.startswith("# "):
                 final_data["name"] = line.replace("# ", "").strip()
                 break
-
     from app.parsers.profile_normalizer import format_markdown_links
     final_data = format_markdown_links(final_data)
-
     try:
         validated = StructuredResume.model_validate(final_data)
         validated_dict = validated.dict()
