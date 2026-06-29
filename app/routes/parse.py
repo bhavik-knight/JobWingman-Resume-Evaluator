@@ -23,31 +23,21 @@ async def parse_resume(
 ):
     logger.info(f"Received file parsing request for: {file.filename}")
 
-    ext = Path(file.filename).suffix.lower()
-    if ext not in [".pdf", ".docx", ".txt", ".png", ".jpg", ".jpeg"]:
-        raise HTTPException(status_code=400, detail="Unsupported file format.")
-
     try:
-        content = await file.read()
+        # Call parse_resume_raw to get raw text and links
+        raw_res = await parse_resume_raw(file=file)
     except Exception as e:
-        logger.exception("Failed to read uploaded file")
-        raise HTTPException(status_code=400, detail=f"Failed to read file: {str(e)}")
-
-    try:
-        from app.parsers.layout_segmenter import extract_clean_markdown
-        from app.parsers.link_extractor import extract_links
-        
-        # Step 1: Run native PDF layout extractor logic to generate the pristine rawText and links
-        raw_text = extract_clean_markdown(content)
-        links_list = extract_links(content)
-    except Exception as e:
-        logger.exception("Failed to extract text from PDF")
+        logger.exception("Failed raw parsing inside unified parse route")
+        if isinstance(e, HTTPException):
+            if e.status_code == 400:
+                raise
+            raise HTTPException(status_code=422, detail=f"Text extraction failed: {e.detail}")
         raise HTTPException(status_code=422, detail=f"Text extraction failed: {str(e)}")
 
     log_state = {
         "resume_name": file.filename,
-        "raw_text_length": len(raw_text),
-        "markdown_text": raw_text,
+        "raw_text_length": len(raw_res.rawText),
+        "markdown_text": raw_res.rawText,
         "raw_llm_output": "",
         "cleaned_json_output": None,
         "is_success": False,
@@ -55,10 +45,10 @@ async def parse_resume(
     }
 
     try:
-        # Step 2: Feed rawText and links directly into the unified extract_structured function
-        links_json = json.dumps(links_list)
+        # Call extract_structured to structure the data
+        links_json = json.dumps(raw_res.links)
         result = await extract_structured(
-            rawText=raw_text,
+            rawText=raw_res.rawText,
             links=links_json,
             model_target=model_target
         )
