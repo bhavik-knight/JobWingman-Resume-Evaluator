@@ -143,6 +143,7 @@ def test_extract_structured_from_markdown_links(monkeypatch):
     with patch("app.parsers.schema_validator.query_sub_loop") as mock_query:
         mock_query.side_effect = [
             {"education": []},
+            {"education": []},  # Llama 3.1:8b targeted pass
             {"projects": []},
             {"skills": []},
             {"name": "Bhavik Bhagat", "email": ""},

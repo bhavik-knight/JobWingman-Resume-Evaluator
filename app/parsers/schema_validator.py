@@ -140,6 +140,17 @@ def extract_structured_from_markdown(markdown_text: str, sections_list: list = N
     base_model = model_target
     edu_prompt = read_prompt("sub_education.md") + "\n\nCRITICAL: Firmly extract the timeline parameters (e.g., 'Sep 2025 - Present' or years like '2020 - 2024') for every school node. The 'year' field must never be left null or empty if chronological dates/timelines are visible adjacent to the academic institution strings in the text."
     edu_data = query_sub_loop(edu_prompt, segments["education_str"], "education", target_model=base_model)
+
+    # Targeted llama3.1:8b extraction pass for academic history
+    try:
+        llama_prompt = "Extract ONLY the education history from this text into a raw JSON array matching this exact model format: [{'school': str, 'degree': str, 'year': str}]. Ensure the physical school name is completely separated from the degree title."
+        llama_edu_data = query_sub_loop(llama_prompt, segments["education_str"], "education", target_model="llama3.1:8b")
+        if llama_edu_data and isinstance(llama_edu_data, dict) and "education" in llama_edu_data:
+            edu_data["education"] = llama_edu_data["education"]
+        elif llama_edu_data and isinstance(llama_edu_data, list):
+            edu_data["education"] = llama_edu_data
+    except Exception as e:
+        logger.error(f"Llama 3.1:8b targeted education pass failed: {e}. Falling back to base model extraction.")
     proj_data = query_sub_loop(read_prompt("sub_projects.md"), segments["projects_str"], "projects", target_model=base_model)
     skills_data = query_sub_loop(read_prompt("sub_skills.md"), segments["skills_str"], "skills", target_model=base_model)
     
