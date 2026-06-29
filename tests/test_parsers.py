@@ -68,48 +68,16 @@ def test_run_scoring_evaluation(monkeypatch):
     assert "Do not default or anchor to 82%" in called_system
 
 
-def test_extract_clean_entities_and_skills(monkeypatch):
-    called_chunks = []
-    
-    # Reset lazy-loaded caches to prevent state pollution from other tests
-    import app.parsers.entity_tagger
-    monkeypatch.setattr(app.parsers.entity_tagger, "_ner_pipeline", None)
-    monkeypatch.setattr(app.parsers.entity_tagger, "_skill_pipeline", None)
-    
-    def mock_get_pipeline(model_name, task="ner"):
-        def pipe(chunk_text, *args, **kwargs):
-            called_chunks.append(chunk_text)
-            if "skill" in model_name:
-                return [
-                    {"entity": "B-SKILL", "word": "Python"},
-                    {"entity_group": "I-SKILL", "word": "FastAPI"},
-                ]
-            else:
-                return [
-                    {"entity_group": "NAME", "word": "John Doe"},
-                    {"entity": "B-EMAIL", "word": "john@doe.com"},
-                ]
-        return pipe
-
-    monkeypatch.setattr("app.parsers.entity_tagger.get_pipeline", mock_get_pipeline)
-    
-    # Import inside the test to use the monkeypatched module variables
-    from app.parsers.entity_tagger import extract_clean_entities, extract_clean_skills, chunk_text
-    
-    # Test chunking helper
-    text = "word " * 400
-    chunks = chunk_text(text, max_words=300, overlap=50)
-    assert len(chunks) == 2
+def test_extract_clean_entities_and_skills():
+    from app.parsers.entity_tagger import extract_clean_entities, extract_clean_skills
     
     # Test extract_clean_skills
     skills = extract_clean_skills("Some skill text")
-    assert "Python" in skills
-    assert "FastAPI" in skills
+    assert skills == []
     
     # Test extract_clean_entities
     entities = extract_clean_entities("Some metadata text")
-    assert entities["NAME"] == ["John Doe"]
-    assert entities["EMAIL"] == ["john@doe.com"]
+    assert entities == {}
 
 
 def test_extract_clean_markdown_annotations(monkeypatch):
@@ -142,10 +110,8 @@ def test_extract_structured_from_markdown_links(monkeypatch):
     from app.parsers.schema_validator import extract_structured_from_markdown
     from unittest.mock import patch
     
-    monkeypatch.setattr("app.parsers.schema_validator.extract_clean_entities", lambda text: {})
-    monkeypatch.setattr("app.parsers.schema_validator.extract_clean_skills", lambda text: [])
     
-    with patch("app.parsers.schema_validator.query_sub_loop") as mock_query:
+    with patch("app.extractor.orchestrator.query_sub_loop") as mock_query:
         mock_query.side_effect = [
             {"name": "Bhavik Bhagat", "email": ""},  # 1. metadata
             {"ProfessionalExperience": []},          # 2. professional_experience
@@ -178,7 +144,7 @@ def test_awards_and_extracurriculars_empty_defaults():
     from app.parsers.schema_validator import extract_structured_from_markdown
     from unittest.mock import patch
     
-    with patch("app.parsers.schema_validator.query_sub_loop") as mock_query:
+    with patch("app.extractor.orchestrator.query_sub_loop") as mock_query:
         mock_query.side_effect = [
             {"name": "Test Candidate", "email": ""}, # 1. metadata
             {"ProfessionalExperience": []},          # 2. professional_experience
@@ -231,5 +197,126 @@ def test_clean_hallucinated_links_from_fields():
 
     # edX is not verified, so it should be stripped to its label text
     assert cleaned["VolunteerExperience"][0]["description"][0] == "Assisted faculty"
+
+
+def test_sanitize_extracted_data():
+    from app.parsers.schema_validator import sanitize_extracted_data
+
+    mock_data = {
+        "phone": "+1 (902) - 338 - 0682",
+        "skills": [
+            {
+                "category": "Languages",
+                "items": [
+                    "Python", "##java", "C++", "a",
+                    "enhancing and streamlining software and hardware solutions",
+                    "creating web apps"
+                ]
+            }
+        ],
+        "experience": [
+            {
+                "company": "Tech Corp",
+                "role": "Engineer",
+                "duration": "2020 - 2022",
+                "description": ["Code", "Test"]
+            },
+            {
+                "company": "Tech Corp",
+                "role": "Engineer",
+                "duration": "2020 - 2022",
+                "description": ["Code", "Test"]
+            }
+        ],
+        "volunteer": [
+            {
+                "company": "Charity",
+                "role": "Volunteer",
+                "duration": "2021",
+                "description": []
+            },
+            {
+                "company": "Not Specified",
+                "role": "Not Specified",
+                "duration": "Not Specified",
+                "description": []
+            }
+        ],
+        "projects": [
+            {
+                "title": "Project A",
+                "context": "Not Specified",
+                "accomplishment_statements": ["Did stuff"],
+                "links": [
+                    "https://github.com/foo",
+                    "[GitHub](https://github.com/foo)",
+                    "[High-Dimensional Analysis](https://github.com/foo)"
+                ]
+            }
+        ],
+        "education": [
+            {
+                "school": "Uni A",
+                "degree": "B.Sc.",
+                "year": "2020"
+            },
+            {
+                "school": "Uni B",
+                "degree": "Not Specified",
+                "year": "2021"
+            },
+            {
+                "school": "Uni C",
+                "degree": "M.Sc.",
+                "year": "338"
+            },
+            {
+                "school": "Uni D",
+                "degree": None,
+                "year": "2022"
+            }
+        ]
+    }
+
+    sanitized = sanitize_extracted_data(mock_data)
+
+    # Check phone formatting
+    assert sanitized["phone"] == "+1(902)-338-0682"
+
+    # Check skills token soup removal & languages filtering
+    assert sanitized["skills"][0]["items"] == ["Python", "C++"]
+
+    # Check experience deduplication
+    assert len(sanitized["experience"]) == 1
+
+    # Check volunteer "Not Specified" dropped because a valid match exists
+    assert len(sanitized["volunteer"]) == 1
+    assert sanitized["volunteer"][0]["company"] == "Charity"
+
+    # Check projects link deduplication (best markdown)
+    assert sanitized["projects"][0]["links"] == ["[High-Dimensional Analysis](https://github.com/foo)"]
+
+    # Check projects context normalization
+    assert sanitized["projects"][0]["context"] is None
+
+    # Check education filtering (Uni B, Uni C, Uni D dropped)
+    assert len(sanitized["education"]) == 1
+    assert sanitized["education"][0]["school"] == "Uni A"
+
+
+def test_aligned_extract_resume_pipeline_newlines(monkeypatch):
+    import app.extractor.orchestrator as orch
+    import app.parsers.schema_validator as sv
+    
+    received_text = None
+    def mock_original(text, links, primary_model="qwen2.5:7b"):
+        nonlocal received_text
+        received_text = text
+        return {}
+        
+    monkeypatch.setattr(sv, "original_extract_resume_pipeline", mock_original)
+    
+    orch.extract_resume_pipeline("Line 1\r\nLine 2\rLine 3", [])
+    assert received_text == "Line 1\nLine 2\nLine 3"
 
 

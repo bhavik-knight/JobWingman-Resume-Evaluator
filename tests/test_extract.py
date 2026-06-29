@@ -5,7 +5,7 @@ from unittest.mock import patch, MagicMock
 
 @patch("app.parsers.entity_tagger.extract_clean_entities")
 @patch("app.parsers.entity_tagger.extract_clean_skills")
-@patch("app.validators.llm_client.query_sub_loop")
+@patch("app.extractor.orchestrator.query_sub_loop")
 def test_extract_structured_success(mock_query, mock_skills, mock_entities, client):
     # Mock stage 1
     mock_entities.return_value = {
@@ -21,6 +21,7 @@ def test_extract_structured_success(mock_query, mock_skills, mock_entities, clie
         "email": "bhavik@smu.ca",
         "phone": "123-456-7890",
         "Summary": ["Experienced dev"],
+        "summary": ["Experienced dev"],
         "ProfessionalExperience": [
             {
                 "company": "Tech Company",
@@ -29,8 +30,23 @@ def test_extract_structured_success(mock_query, mock_skills, mock_entities, clie
                 "description": ["Developed microservices"]
             }
         ],
+        "experience": [
+            {
+                "company": "Tech Company",
+                "role": "Backend Engineer",
+                "duration": "2020 - 2024",
+                "description": ["Developed microservices"]
+            }
+        ],
         "VolunteerExperience": [],
+        "volunteer": [],
         "Skills": [
+            {
+                "category": "Languages",
+                "items": ["Python"]
+            }
+        ],
+        "skills": [
             {
                 "category": "Languages",
                 "items": ["Python"]
@@ -43,7 +59,22 @@ def test_extract_structured_success(mock_query, mock_skills, mock_entities, clie
                 "year": "2024"
             }
         ],
+        "education": [
+            {
+                "school": "SMU",
+                "degree": "M.Sc.",
+                "year": "2024"
+            }
+        ],
         "Projects": [
+            {
+                "title": "High-Dimensional Analysis",
+                "context": "Python & Tableau",
+                "accomplishment_statements": ["Built a Tableau dashboard for high-dimensional data"],
+                "links": []
+            }
+        ],
+        "projects": [
             {
                 "title": "High-Dimensional Analysis",
                 "context": "Python & Tableau",
@@ -71,7 +102,7 @@ def test_extract_structured_success(mock_query, mock_skills, mock_entities, clie
 
 @patch("app.parsers.entity_tagger.extract_clean_entities")
 @patch("app.parsers.entity_tagger.extract_clean_skills")
-@patch("app.validators.llm_client.query_sub_loop")
+@patch("app.extractor.orchestrator.query_sub_loop")
 def test_extract_structured_coercion(mock_query, mock_skills, mock_entities, client):
     mock_entities.return_value = {}
     mock_skills.return_value = []
@@ -82,6 +113,7 @@ def test_extract_structured_coercion(mock_query, mock_skills, mock_entities, cli
         "email": "bhavik@smu.ca",
         "phone": "123-456-7890",
         "Summary": "Single summary string instead of list",
+        "summary": "Single summary string instead of list",
         "ProfessionalExperience": [
             {
                 "company": "Tech Company",
@@ -90,8 +122,23 @@ def test_extract_structured_coercion(mock_query, mock_skills, mock_entities, cli
                 "description": "Single description string instead of list"
             }
         ],
+        "experience": [
+            {
+                "company": "Tech Company",
+                "role": ["Director of Business Ops", "Systems Coordinator"],  # List instead of string
+                "duration": "2020 - 2024",
+                "description": "Single description string instead of list"
+            }
+        ],
         "VolunteerExperience": [],
+        "volunteer": [],
         "Skills": [
+            {
+                "category": "Languages",
+                "items": "Python"  # String instead of list
+            }
+        ],
+        "skills": [
             {
                 "category": "Languages",
                 "items": "Python"  # String instead of list
@@ -104,7 +151,15 @@ def test_extract_structured_coercion(mock_query, mock_skills, mock_entities, cli
                 "year": "2024"
             }
         ],
+        "education": [
+            {
+                "school": "SMU",
+                "degree": ["B.Sc.", "M.Sc."],
+                "year": "2024"
+            }
+        ],
         "Projects": [],
+        "projects": [],
         "AwardsWorkshops": "Best project award"
     }
     
@@ -129,7 +184,7 @@ def test_extract_structured_coercion(mock_query, mock_skills, mock_entities, cli
 
 @patch("app.parsers.entity_tagger.extract_clean_entities")
 @patch("app.parsers.entity_tagger.extract_clean_skills")
-@patch("app.validators.llm_client.query_sub_loop")
+@patch("app.extractor.orchestrator.query_sub_loop")
 def test_extracurriculars_merged_into_volunteer(mock_query, mock_skills, mock_entities, client):
     mock_entities.return_value = {}
     mock_skills.return_value = []

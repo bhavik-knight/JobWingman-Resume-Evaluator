@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 from app.schemas.alignment import ExperienceItem, SkillCategory, ProjectItem, EducationItem, AwardWorkshopItem, ExtraCurricularItem
-from app.extractor.orchestrator import run_extraction_pipeline
+from app.extractor.orchestrator import extract_resume_pipeline
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.extract")
 router = APIRouter(prefix="/api/v1")
@@ -45,7 +45,7 @@ async def extract_structured(
         links_list = []
         
     try:
-        llm_data = run_extraction_pipeline(rawText, links_list)
+        llm_data = extract_resume_pipeline(rawText, links_list)
         return ExtractStructuredResponse.model_validate(llm_data)
     except Exception as e:
         logger.exception("Failed structured extraction orchestrator")

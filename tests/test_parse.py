@@ -6,8 +6,8 @@ from app.routes.extract import ExtractStructuredResponse
 
 @patch("app.parsers.layout_segmenter.extract_clean_markdown")
 @patch("app.extractor.link_extractor.extract_links")
-@patch("app.routes.parse.extract_structured")
-def test_parse_resume_success(mock_extract_struct, mock_extract_links, mock_extract_md, client):
+@patch("app.routes.parse.extract_resume_pipeline")
+def test_parse_resume_success(mock_extract_pipeline, mock_extract_links, mock_extract_md, client):
     # Setup mocks
     mock_extract_md.return_value = "# John Doe\nEmail: john@doe.com"
     mock_extract_links.return_value = [
@@ -36,7 +36,7 @@ def test_parse_resume_success(mock_extract_struct, mock_extract_links, mock_extr
         AwardsWorkshops=[],
         seniority_level="Junior"
     )
-    mock_extract_struct.return_value = mock_response
+    mock_extract_pipeline.return_value = mock_response.model_dump()
 
     # Create dummy pdf file content
     file_content = b"%PDF-1.4 dummy pdf content"
