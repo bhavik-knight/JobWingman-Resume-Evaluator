@@ -161,10 +161,10 @@ def inject_links_to_structured_data(data: dict, links: list[dict]) -> dict:
 @router.post("/extract-structured", response_model=ExtractStructuredResponse)
 async def extract_structured(
     rawText: str = Form(..., description="The raw resume text stream"),
-    links: str = Form("[]", description="JSON array string of extracted links, e.g. []"),
-    model_target: str = Form("qwen2.5:7b", description="Dynamic target model name")
+    links: str = Form("[]", description="JSON array string of extracted links, e.g. []")
 ):
     logger.info("Received request for /api/v1/extract-structured")
+    model_target = PARSING_MODEL
     
     try:
         links_list = json.loads(links) if links.strip() else []

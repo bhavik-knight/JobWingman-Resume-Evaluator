@@ -18,8 +18,7 @@ router = APIRouter(prefix="/api/v1")
 @router.post("/parse", response_model=ExtractStructuredResponse)
 async def parse_resume(
     background_tasks: BackgroundTasks,
-    file: UploadFile = File(...),
-    model_target: str = "qwen2.5:7b"
+    file: UploadFile = File(...)
 ):
     logger.info(f"Received file parsing request for: {file.filename}")
 
@@ -49,8 +48,7 @@ async def parse_resume(
         links_json = json.dumps(raw_res.links)
         result = await extract_structured(
             rawText=raw_res.rawText,
-            links=links_json,
-            model_target=model_target
+            links=links_json
         )
 
         log_state["cleaned_json_output"] = result.model_dump()
