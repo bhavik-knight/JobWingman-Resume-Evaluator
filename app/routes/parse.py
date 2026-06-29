@@ -36,6 +36,7 @@ async def parse_resume(
         from app.parsers.layout_segmenter import extract_clean_markdown
         from app.parsers.link_extractor import extract_links
         
+        # Step 1: Run native PDF layout extractor logic to generate the pristine rawText and links
         raw_text = extract_clean_markdown(content)
         links_list = extract_links(content)
     except Exception as e:
@@ -56,6 +57,7 @@ async def parse_resume(
         from fastapi.concurrency import run_in_threadpool
         from app.parsers.schema_validator import extract_structured_from_markdown
 
+        # Step 2: Feed rawText directly into the imported core service function
         structured_data = await run_in_threadpool(
             extract_structured_from_markdown,
             raw_text, None, log_state, None, model_target
