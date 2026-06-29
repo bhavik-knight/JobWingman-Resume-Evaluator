@@ -2,9 +2,11 @@ import io
 from unittest.mock import patch, MagicMock
 import pytest
 
+from app.routes.extract import ExtractStructuredResponse
+
 @patch("app.parsers.layout_segmenter.extract_clean_markdown")
 @patch("app.parsers.link_extractor.extract_links")
-@patch("app.parsers.schema_validator.extract_structured_from_markdown")
+@patch("app.routes.parse.extract_structured")
 def test_parse_resume_success(mock_extract_struct, mock_extract_links, mock_extract_md, client):
     # Setup mocks
     mock_extract_md.return_value = "# John Doe\nEmail: john@doe.com"
@@ -12,21 +14,29 @@ def test_parse_resume_success(mock_extract_struct, mock_extract_links, mock_extr
         {"url": "https://linkedin.com/in/johndoe", "type": "linkedin", "page": 1, "text": "LinkedIn"}
     ]
     
-    mock_structured = {
-        "name": "John Doe",
-        "email": "john@doe.com",
-        "phone": "123-456-7890",
-        "linkedin": "",
-        "github": "",
-        "portfolio": "",
-        "summary": ["Experienced software engineer"],
-        "education": [{"school": "University of Science", "degree": "B.S. CS", "year": "2020"}],
-        "experience": [{"company": "Tech Corp", "role": "Software Engineer", "duration": "2020 - Present", "project_focus": None, "description": ["Developed features"]}],
-        "volunteer": [],
-        "projects": [],
-        "skills": [{"category": "Languages", "items": ["Python", "C++"]}]
-    }
-    mock_extract_struct.return_value = mock_structured
+    mock_response = ExtractStructuredResponse(
+        name="John Doe",
+        email="john@doe.com",
+        phone="123-456-7890",
+        linkedin="",
+        github="",
+        portfolio="",
+        Summary=["Experienced software engineer"],
+        ProfessionalExperience=[
+            {"company": "Tech Corp", "role": "Software Engineer", "duration": "2020 - Present", "project_focus": None, "description": ["Developed features"]}
+        ],
+        VolunteerExperience=[],
+        Education=[
+            {"school": "University of Science", "degree": "B.S. CS", "year": "2020"}
+        ],
+        Projects=[],
+        Skills=[
+            {"category": "Languages", "items": ["Python", "C++"]}
+        ],
+        AwardsWorkshops=[],
+        seniority_level="Junior"
+    )
+    mock_extract_struct.return_value = mock_response
 
     # Create dummy pdf file content
     file_content = b"%PDF-1.4 dummy pdf content"
