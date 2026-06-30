@@ -2,17 +2,17 @@
 import logging
 import re
 import json
-from app.prompts.resume_templates import (
-    METADATA_TEMPLATE,
-    PROFESSIONAL_EXPERIENCE_TEMPLATE,
-    VOLUNTEER_EXPERIENCE_TEMPLATE,
-    EDUCATION_TEMPLATE,
-    PROJECTS_TEMPLATE,
-    AWARDS_TEMPLATE,
-    EXTRACURRICULARS_TEMPLATE,
-    ARBITRATOR_TEMPLATE,
-)
-from app.parsers.schema_validator import SKILLS_TEMPLATE
+from app.core.prompts import read_prompt
+
+METADATA_TEMPLATE = read_prompt("sub_metadata.md")
+PROFESSIONAL_EXPERIENCE_TEMPLATE = read_prompt("sub_professional_experience.md")
+VOLUNTEER_EXPERIENCE_TEMPLATE = read_prompt("sub_volunteer_experience.md")
+SKILLS_TEMPLATE = read_prompt("sub_skills.md")
+EDUCATION_TEMPLATE = read_prompt("sub_education.md")
+PROJECTS_TEMPLATE = read_prompt("sub_projects.md")
+AWARDS_TEMPLATE = read_prompt("sub_awards.md")
+EXTRACURRICULARS_TEMPLATE = read_prompt("sub_extracurriculars.md")
+ARBITRATOR_TEMPLATE = read_prompt("sub_arbitrator.md")
 from app.services.extraction.utils import (
     inject_links_to_structured_data,
     clean_hallucinated_links_from_fields,

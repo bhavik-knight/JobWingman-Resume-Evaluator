@@ -4,7 +4,7 @@ import logging
 import httpx
 import re
 from app.core.config import LLM_API_URL
-from app.prompts.evaluation_templates import EVALUATION_TEMPLATE
+from app.core.prompts import read_prompt
 from app.services.evaluation.ats_engine import compute_deterministic_ats_matrix
 from app.models.alignment import EvaluationMetrics
 
@@ -22,21 +22,18 @@ async def compute_job_alignment(resume_data: dict, job_description: str) -> dict
     ats_results = compute_deterministic_ats_matrix(resume_data, job_description)
 
     # 2. Rewrite the Local LLM Prompt Template Context
-    prompt_injection = (
-        "The internal Python engine has completed a deterministic verification pass. \n"
-        "The candidate has been assigned these unalterable baseline metrics:\n"
-        f"- hard_skills_score: {ats_results['hard_skills_score']}\n"
-        f"- seniority_fit_score: {ats_results['seniority_fit_score']}\n"
-        f"- metric_density_score: {ats_results['metric_density_score']}\n"
-        f"- match_score: {ats_results['match_score']}\n\n"
-        "Your absolute instruction is to generate a JSON response tracking this exact scoring layout. "
-        "Do not recalculate or modify these integer numbers. "
-        f"Focus your processing capability on analyzing the matched keywords ({ats_results['matched_keywords']}) "
-        f"and missing flags ({ats_results['missing_keywords_flag']}) to author the narrative elements: "
-        "'summary_analysis', 'tailoring_recommendations', and 'suggestions'."
+    injection_template = read_prompt("evaluation_instruction_injection.md")
+    prompt_injection = injection_template.format(
+        hard_skills_score=ats_results['hard_skills_score'],
+        seniority_fit_score=ats_results['seniority_fit_score'],
+        metric_density_score=ats_results['metric_density_score'],
+        match_score=ats_results['match_score'],
+        matched_keywords=ats_results['matched_keywords'],
+        missing_keywords_flag=ats_results['missing_keywords_flag']
     )
 
-    formatted_prompt = EVALUATION_TEMPLATE.format(
+    evaluation_template = read_prompt("evaluation_template.md")
+    formatted_prompt = evaluation_template.format(
         resume_data=json.dumps(resume_data, indent=2),
         job_description=job_description
     )
