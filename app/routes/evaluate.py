@@ -18,9 +18,9 @@ from app.schemas.alignment import (
     UnifiedEvaluateResponse,
     StructuredResume,
 )
-from app.evaluate.evaluator_engine import compute_job_alignment
+from app.evaluator.evaluator_engine import compute_job_alignment
 from app.extractor.orchestrator import run_unified_extraction_core
-from app.evaluate.schemas import (
+from app.evaluator.schemas import (
     SeniorityAlignment,
     EvaluationRequest,
     EvaluationResponse,

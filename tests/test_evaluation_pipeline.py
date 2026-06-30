@@ -1,6 +1,6 @@
 import pytest
 import re
-from app.evaluate.ats_engine import compute_deterministic_ats_matrix
+from app.evaluator.ats_engine import compute_deterministic_ats_matrix
 
 @pytest.fixture
 def sample_candidate_profile():

@@ -1,14 +1,14 @@
-# app/evaluate/evaluator_engine.py
+# app/evaluator/evaluator_engine.py
 import json
 import logging
 import httpx
 import re
 from app.config import LLM_API_URL
 from app.prompts.evaluation_templates import EVALUATION_TEMPLATE
-from app.evaluate.ats_engine import compute_deterministic_ats_matrix
+from app.evaluator.ats_engine import compute_deterministic_ats_matrix
 from app.schemas.alignment import EvaluationMetrics
 
-logger = logging.getLogger("jobwingman-resume-evaluator.evaluate.evaluator_engine")
+logger = logging.getLogger("jobwingman-resume-evaluator.evaluator.evaluator_engine")
 
 
 async def compute_job_alignment(resume_data: dict, job_description: str) -> dict:
