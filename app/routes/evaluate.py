@@ -30,18 +30,6 @@ logger = logging.getLogger("jobwingman-resume-evaluator.routes.evaluate")
 router = APIRouter(prefix="/api/v1")
 
 
-def normalize_date_string(date_str: str | None) -> str | None:
-    if not date_str or not date_str.strip():
-        return None
-    cleaned = date_str.strip()
-    try:
-        from dateutil import parser
-        parsed = parser.parse(cleaned)
-        return parsed.isoformat()
-    except Exception:
-        return cleaned
-
-
 @router.post("/evaluate", response_model=Union[UnifiedEvaluateResponse, EvaluationResponse])
 async def evaluate_resume(
     request: Request,
@@ -92,9 +80,6 @@ async def evaluate_resume(
 
     logger.info("Processing unified evaluate request (multipart/form-data)")
 
-    posting_date_normalized = normalize_date_string(job_posting_date) or job_posting_date.strip()
-    deadline_normalized = normalize_date_string(deadline)
-
     ref_name = referral_name.strip() if referral_name and referral_name.strip() else None
     ref_email = referral_email.strip() if referral_email and referral_email.strip() else None
 
@@ -132,52 +117,6 @@ async def evaluate_resume(
             model_provider
         )
         
-        # Defensive normalization for missing_keywords array
-        if isinstance(eval_data, dict) and "missing_keywords" in eval_data and isinstance(eval_data["missing_keywords"], list):
-            eval_data["missing_keywords"] = [
-                {"keyword": item, "category": "Core Requirement"} if isinstance(item, str) else item
-                for item in eval_data["missing_keywords"]
-            ]
-            
-            normalized_keywords = {}
-            for item in eval_data["missing_keywords"]:
-                if isinstance(item, dict):
-                    cat = item.get("category") or "Core Requirement"
-                    kw = item.get("keyword") or item.get("skills")
-                    if isinstance(kw, list):
-                        skills = kw
-                    else:
-                        skills = [str(kw)] if kw else []
-                    
-                    if cat not in normalized_keywords:
-                        normalized_keywords[cat] = []
-                    normalized_keywords[cat].extend(skills)
-            eval_data["missing_keywords"] = [
-                {"category": cat, "skills": list(set(skills))}
-                for cat, skills in normalized_keywords.items()
-            ]
-        
-        # Defensive normalization for suggestions array
-        if isinstance(eval_data, dict) and "suggestions" in eval_data and isinstance(eval_data["suggestions"], list):
-            eval_data["suggestions"] = [
-                {"text": item, "priority": "Medium"} if isinstance(item, str) else item
-                for item in eval_data["suggestions"]
-            ]
-            
-            normalized_suggestions = []
-            for item in eval_data["suggestions"]:
-                if isinstance(item, dict):
-                    content_val = item.get("text") or item.get("content") or ""
-                    priority_val = item.get("priority") or "Medium"
-                    normalized_suggestions.append({
-                        "regionId": str(item.get("regionId", "general")),
-                        "regionText": str(item.get("regionText", "resume")),
-                        "type": str(item.get("type", "ADD")),
-                        "content": str(content_val),
-                        "rationale": str(item.get("rationale", f"Priority: {priority_val}"))
-                    })
-            eval_data["suggestions"] = normalized_suggestions
-
         if not isinstance(eval_data, dict):
             eval_data = {}
 
@@ -194,7 +133,7 @@ async def evaluate_resume(
             "suggestions": eval_data.get("suggestions", [])
         }
 
-        evaluation_metrics = EvaluationMetrics.model_validate(sanitized_eval)
+        evaluation_metrics = EvaluationMetrics(**sanitized_eval)
     except Exception as e:
         logger.exception("Failed to run alignment comparison scoring loop")
         evaluation_metrics = EvaluationMetrics(
@@ -209,8 +148,8 @@ async def evaluate_resume(
     job_metadata = JobMetadata(
         position=str(position),
         company=str(company),
-        job_posting_date=posting_date_normalized,
-        deadline=deadline_normalized,
+        job_posting_date=job_posting_date.strip() if job_posting_date else "",
+        deadline=deadline,
         referral=JobReferral(name=ref_name, email=ref_email)
     )
 

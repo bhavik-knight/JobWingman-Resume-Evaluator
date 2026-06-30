@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Section(BaseModel):
@@ -139,6 +139,19 @@ class JobMetadata(BaseModel):
     deadline: str | None = None
     referral: JobReferral
 
+    @field_validator("job_posting_date", "deadline", mode="before")
+    @classmethod
+    def normalize_date(cls, v: str | None) -> str | None:
+        if not v or not v.strip():
+            return None
+        cleaned = v.strip()
+        try:
+            from dateutil import parser
+            parsed = parser.parse(cleaned)
+            return parsed.isoformat()
+        except Exception:
+            return cleaned
+
 
 class EvaluationMetrics(BaseModel):
     match_score: int
@@ -146,6 +159,62 @@ class EvaluationMetrics(BaseModel):
     missing_keywords: list[dict] = Field(default_factory=list)
     tailoring_recommendations: list[str] = Field(default_factory=list)
     suggestions: list[dict] = Field(default_factory=list)
+
+    @field_validator("missing_keywords", mode="before")
+    @classmethod
+    def normalize_missing_keywords(cls, v: list | None) -> list:
+        if not v or not isinstance(v, list):
+            return []
+        
+        # Coerce any strings to dicts first
+        coerced = [
+            {"keyword": item, "category": "Core Requirement"} if isinstance(item, str) else item
+            for item in v
+        ]
+        
+        normalized_keywords = {}
+        for item in coerced:
+            if isinstance(item, dict):
+                cat = item.get("category") or "Core Requirement"
+                kw = item.get("keyword") or item.get("skills")
+                if isinstance(kw, list):
+                    skills = kw
+                else:
+                    skills = [str(kw)] if kw else []
+                
+                if cat not in normalized_keywords:
+                    normalized_keywords[cat] = []
+                normalized_keywords[cat].extend(skills)
+                
+        return [
+            {"category": cat, "skills": list(set(skills))}
+            for cat, skills in normalized_keywords.items()
+        ]
+
+    @field_validator("suggestions", mode="before")
+    @classmethod
+    def normalize_suggestions(cls, v: list | None) -> list:
+        if not v or not isinstance(v, list):
+            return []
+        
+        coerced = [
+            {"text": item, "priority": "Medium"} if isinstance(item, str) else item
+            for item in v
+        ]
+        
+        normalized_suggestions = []
+        for item in coerced:
+            if isinstance(item, dict):
+                content_val = item.get("text") or item.get("content") or ""
+                priority_val = item.get("priority") or "Medium"
+                normalized_suggestions.append({
+                    "regionId": str(item.get("regionId", "general")),
+                    "regionText": str(item.get("regionText", "resume")),
+                    "type": str(item.get("type", "ADD")),
+                    "content": str(content_val),
+                    "rationale": str(item.get("rationale", f"Priority: {priority_val}"))
+                })
+        return normalized_suggestions
 
 
 class UnifiedEvaluateResponse(BaseModel):
