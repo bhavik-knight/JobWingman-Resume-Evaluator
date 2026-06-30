@@ -14,11 +14,24 @@ logger = logging.getLogger("jobwingman-resume-evaluator")
 
 # LLM Configurations
 LLM_API_URL = os.getenv("LLM_API_URL", "http://localhost:11434")
-LLM_MODEL = os.getenv("LLM_MODEL", "llama3.1:8b")
+LLM_MODEL = os.getenv("LLM_MODEL")
 PARSING_MODEL = os.getenv("PARSING_MODEL", "qwen2.5:7b")
+LLM_GENERATIVE_MODEL = os.getenv("LLM_GENERATIVE_MODEL")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 GOOGLE_API_URL = os.getenv("GOOGLE_API_URL") or os.getenv("JWM_GEMINI_API_URL") or "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
 if GOOGLE_API_URL:
     GOOGLE_API_URL = GOOGLE_API_URL.strip('"').strip("'")
+
+# Database Configurations
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql://postgres:postgres@127.0.0.1:5432/jobwingman",
+)
+if "?" in DATABASE_URL:
+    DATABASE_URL = DATABASE_URL.split("?")[0]
+
+# Embedding Configurations
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-m3")
 
 
 class MockDocument:

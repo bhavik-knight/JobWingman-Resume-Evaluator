@@ -4,7 +4,7 @@ import logging
 import os
 import re
 import httpx
-from app.core.config import LLM_API_URL, GOOGLE_API_URL
+from app.core.config import LLM_API_URL, GOOGLE_API_URL, GOOGLE_API_KEY, LLM_GENERATIVE_MODEL, LLM_MODEL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.scorer")
 
@@ -27,7 +27,7 @@ def run_scoring_evaluation(structured_resume_dict: dict, position: str, company:
         job_description=job_description
     )
 
-    google_key = os.getenv("GOOGLE_API_KEY")
+    google_key = os.getenv("GOOGLE_API_KEY") or GOOGLE_API_KEY
     use_gemini = (model_provider == "gemini" and google_key)
 
     if use_gemini:
@@ -92,10 +92,10 @@ def run_scoring_evaluation(structured_resume_dict: dict, position: str, company:
         local_system_prompt = agent_system
 
     models_to_try = []
-    env_gen_model = os.getenv("LLM_GENERATIVE_MODEL")
+    env_gen_model = os.getenv("LLM_GENERATIVE_MODEL") or LLM_GENERATIVE_MODEL
     if env_gen_model:
         models_to_try.append(env_gen_model)
-    env_llm_model = os.getenv("LLM_MODEL")
+    env_llm_model = os.getenv("LLM_MODEL") or LLM_MODEL
     if env_llm_model:
         models_to_try.append(env_llm_model)
         

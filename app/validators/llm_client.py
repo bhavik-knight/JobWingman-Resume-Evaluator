@@ -1,8 +1,7 @@
-import os
 import re
 import httpx
 import logging
-from app.core.config import LLM_API_URL
+from app.core.config import LLM_API_URL, LLM_MODEL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.validators.llm_client")
 
@@ -13,8 +12,8 @@ def query_sub_loop(system_prompt: str, user_content: str, label: str, target_mod
     primary = target_model or "qwen2.5:7b"
     fallback = "llama3.1:8b" if "qwen2.5" in primary else "qwen2.5:7b"
     models_to_try = [primary, fallback]
-    if os.getenv("LLM_MODEL", "llama3.1:8b") not in models_to_try:
-        models_to_try.append(os.getenv("LLM_MODEL", "llama3.1:8b"))
+    if LLM_MODEL not in models_to_try:
+        models_to_try.append(LLM_MODEL)
     clean_sys = re.sub(r"(?i)(explain your reasoning|think step-by-step|analyze|step-by-step|show your thoughts|thinking process|detailed analysis)", "", system_prompt).strip()
     constraint = (
         "CRITICAL: You must output ONLY raw, valid JSON matching the schema below. Do NOT include introductory phrases, markdown block wrappers, or thought tags. Response must begin with '{' and end with '}'.\n"

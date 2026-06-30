@@ -1,19 +1,10 @@
 import json
 import logging
-import os
 
 import psycopg2
+from app.core.config import DATABASE_URL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.core.database")
-
-# Extract connection URL, removing prisma query parameter if present
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:postgres@127.0.0.1:5432/jobwingman",
-)
-# Strip '?schema=public' if present for clean psycopg2 compatibility
-if "?" in DATABASE_URL:
-    DATABASE_URL = DATABASE_URL.split("?")[0]
 
 
 def get_db_connection():

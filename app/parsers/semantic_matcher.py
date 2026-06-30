@@ -1,6 +1,7 @@
 import logging
 import numpy as np
 from sentence_transformers import SentenceTransformer
+from app.core.config import EMBEDDING_MODEL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.semantic_matcher")
 
@@ -9,14 +10,14 @@ _model = None
 
 def get_embedding_model():
     """
-    Lazy-loads and returns the BAAI/bge-m3 SentenceTransformer instance.
+    Lazy-loads and returns the SentenceTransformer instance.
     Sets sequence limit to 8,192 tokens.
     """
     global _model
     if _model is None:
         try:
-            logger.info("Loading BAAI/bge-m3 sentence transformer model")
-            _model = SentenceTransformer("BAAI/bge-m3")
+            logger.info(f"Loading {EMBEDDING_MODEL} sentence transformer model")
+            _model = SentenceTransformer(EMBEDDING_MODEL)
             _model.max_seq_length = 8192
         except Exception as e:
             logger.error(f"Failed to load sentence transformer model: {e}")
