@@ -143,9 +143,9 @@ class JobMetadata(BaseModel):
 class EvaluationMetrics(BaseModel):
     match_score: int
     summary_analysis: str
-    missing_keywords: list[MissingKeywordCategory]
-    tailoring_recommendations: list[str]
-    suggestions: list[Suggestion] = []
+    missing_keywords: list[dict] = Field(default_factory=list)
+    tailoring_recommendations: list[str] = Field(default_factory=list)
+    suggestions: list[dict] = Field(default_factory=list)
 
 
 class UnifiedEvaluateResponse(BaseModel):

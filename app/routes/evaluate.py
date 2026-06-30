@@ -4,17 +4,13 @@ import json
 import logging
 import os
 import re
-import tempfile
-from pathlib import Path
 from typing import Union
 
-import httpx
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, Request
-from pydantic import BaseModel, TypeAdapter
 
-from app.config import LLM_API_URL, LLM_MODEL, converter
+from app.config import LLM_API_URL
 from app.core.database import insert_parsing_log
-from app.routes.helpers import extract_structured_from_markdown, run_scoring_evaluation
+from app.routes.helpers import run_scoring_evaluation
 from app.schemas.alignment import (
     JobMetadata,
     JobReferral,
@@ -23,16 +19,15 @@ from app.schemas.alignment import (
     StructuredResume,
 )
 from app.evaluate.evaluator_engine import compute_job_alignment
-
-logger = logging.getLogger("jobwingman-resume-evaluator.routes.evaluate")
-router = APIRouter(prefix="/api/v1")
-
-
+from app.extractor.orchestrator import run_unified_extraction_core
 from app.evaluate.schemas import (
     SeniorityAlignment,
     EvaluationRequest,
     EvaluationResponse,
 )
+
+logger = logging.getLogger("jobwingman-resume-evaluator.routes.evaluate")
+router = APIRouter(prefix="/api/v1")
 
 
 def normalize_date_string(date_str: str | None) -> str | None:
@@ -48,7 +43,17 @@ def normalize_date_string(date_str: str | None) -> str | None:
 
 
 @router.post("/evaluate", response_model=Union[UnifiedEvaluateResponse, EvaluationResponse])
-async def evaluate_resume(request: Request):
+async def evaluate_resume(
+    request: Request,
+    file: UploadFile = File(None),
+    position: str = Form(None),
+    company: str = Form(None),
+    job_description: str = Form(None),
+    job_posting_date: str = Form(None),
+    deadline: str = Form(None),
+    referral_name: str = Form(None),
+    referral_email: str = Form(None)
+):
     content_type = request.headers.get("content-type", "")
     
     if "application/json" in content_type:
@@ -64,21 +69,9 @@ async def evaluate_resume(request: Request):
             
     # Fallback to multipart/form-data handler
     try:
-        form = await request.form()
-        file = form.get("file")
-        position = form.get("position")
-        company = form.get("company")
-        job_description = form.get("job_description")
-        job_posting_date = form.get("job_posting_date")
-        referral_name = form.get("referral_name")
-        referral_email = form.get("referral_email")
-        deadline = form.get("deadline")
-
-        # Check required fields
         if not file or not position or not company or not job_description or not job_posting_date:
             raise HTTPException(status_code=422, detail="Missing required multipart/form-data fields")
             
-        # Support both Starlette's UploadFile and other similar upload types
         if not hasattr(file, "filename") or not hasattr(file, "read"):
             raise HTTPException(status_code=422, detail="Invalid file upload")
             
@@ -98,81 +91,47 @@ async def evaluate_resume(request: Request):
 
     logger.info("Processing unified evaluate request (multipart/form-data)")
 
-    # Normalize dates safely without strict datetime validation crashes
     posting_date_normalized = normalize_date_string(job_posting_date) or job_posting_date.strip()
     deadline_normalized = normalize_date_string(deadline)
 
-    # Normalize optional parameters (convert empty string or None to None)
     ref_name = referral_name.strip() if referral_name and referral_name.strip() else None
     ref_email = referral_email.strip() if referral_email and referral_email.strip() else None
 
-    # Stage A: Extraction
-    ext = Path(file.filename).suffix.lower()
-    if ext not in [".pdf", ".docx", ".txt", ".png", ".jpg", ".jpeg"]:
-        raise HTTPException(status_code=400, detail="Unsupported file format.")
-
-    log_state = {
-        "resume_name": file.filename,
-        "raw_text_length": 0,
-        "markdown_text": "",
-        "raw_llm_output": "",
-        "cleaned_json_output": None,
-        "is_success": False,
-        "error_message": None,
-    }
-
-    temp_path = None
-    structured_resume = None
-    markdown_content = ""
+    # Stage A: Extraction using unified orchestrator core
     try:
-        with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as temp_file:
-            content = await file.read()
-            temp_file.write(content)
-            temp_path = temp_file.name
-
-        logger.info(f"Converting file saved at temp path: {temp_path}")
-        result = converter.convert(temp_path)
-        doc = result.document
-        markdown_content = doc.export_to_markdown()
-
-        log_state["markdown_text"] = markdown_content
-        log_state["raw_text_length"] = len(markdown_content)
-
-        sections = []
-        from fastapi.concurrency import run_in_threadpool
-
-        structured_data = await run_in_threadpool(
-            extract_structured_from_markdown,
-            markdown_content, sections, log_state=log_state, doc=doc
-        )
-        structured_resume = StructuredResume(**structured_data)
-        log_state["is_success"] = True
+        extracted_data = await run_unified_extraction_core(file)
+        profile_dict = extracted_data.get("extracted_profile", extracted_data)
+        structured_resume = StructuredResume(**profile_dict)
+        
+        # Log telemetry
+        log_state = {
+            "resume_name": file.filename,
+            "raw_text_length": len(extracted_data.get("markdown", "")),
+            "markdown_text": extracted_data.get("markdown", ""),
+            "raw_llm_output": "",
+            "cleaned_json_output": profile_dict,
+            "is_success": True,
+            "error_message": None,
+        }
+        insert_parsing_log(log_state)
     except Exception as e:
         logger.exception("Failed to parse resume file")
-        log_state["error_message"] = str(e)
-        insert_parsing_log(log_state)
         raise HTTPException(status_code=500, detail=f"Parsing failure: {str(e)}")
-    finally:
-        if temp_path and Path(temp_path).exists():
-            os.remove(temp_path)
-            logger.info("Cleaned up temporary file.")
 
-    # Commit parsing telemetry log
-    insert_parsing_log(log_state)
-
-    # Stage B: The Alignment and Scoring Prompt (Secondary Ollama loop)
+    # Stage B: The Alignment and Scoring Prompt
     from fastapi.concurrency import run_in_threadpool
     try:
         eval_data = await run_in_threadpool(
             run_scoring_evaluation,
-            structured_resume.dict(),
+            profile_dict,
             position,
             company,
             job_description,
             LLM_API_URL
         )
+        
         # Defensive normalization for missing_keywords array
-        if "missing_keywords" in eval_data and isinstance(eval_data["missing_keywords"], list):
+        if isinstance(eval_data, dict) and "missing_keywords" in eval_data and isinstance(eval_data["missing_keywords"], list):
             eval_data["missing_keywords"] = [
                 {"keyword": item, "category": "Core Requirement"} if isinstance(item, str) else item
                 for item in eval_data["missing_keywords"]
@@ -197,7 +156,7 @@ async def evaluate_resume(request: Request):
             ]
         
         # Defensive normalization for suggestions array
-        if "suggestions" in eval_data and isinstance(eval_data["suggestions"], list):
+        if isinstance(eval_data, dict) and "suggestions" in eval_data and isinstance(eval_data["suggestions"], list):
             eval_data["suggestions"] = [
                 {"text": item, "priority": "Medium"} if isinstance(item, str) else item
                 for item in eval_data["suggestions"]
@@ -217,11 +176,27 @@ async def evaluate_resume(request: Request):
                     })
             eval_data["suggestions"] = normalized_suggestions
 
-        evaluation_metrics = EvaluationMetrics.model_validate(eval_data)
+        if not isinstance(eval_data, dict):
+            eval_data = {}
+
+        # Guarantee the presence of critical narrative structures with robust fallback strings
+        sanitized_eval = {
+            "match_score": eval_data.get("match_score", -1),
+            "hard_skills_score": eval_data.get("hard_skills_score", 0),
+            "seniority_fit_score": eval_data.get("seniority_fit_score", 0),
+            "project_complexity_score": eval_data.get("project_complexity_score", 0),
+            "metric_density_score": eval_data.get("metric_density_score", 0),
+            "summary_analysis": eval_data.get("summary_analysis", "No analysis provided."),
+            "missing_keywords": eval_data.get("missing_keywords", []),
+            "tailoring_recommendations": eval_data.get("tailoring_recommendations", []),
+            "suggestions": eval_data.get("suggestions", [])
+        }
+
+        evaluation_metrics = EvaluationMetrics.model_validate(sanitized_eval)
     except Exception as e:
         logger.exception("Failed to run alignment comparison scoring loop")
         evaluation_metrics = EvaluationMetrics(
-            match_score=50,
+            match_score=-1,
             summary_analysis="Failed to generate alignment analysis due to an internal error.",
             missing_keywords=[],
             tailoring_recommendations=["Review job description manually for missing keywords."],
@@ -240,9 +215,7 @@ async def evaluate_resume(request: Request):
     response_data_dict = {
         "job_metadata": job_metadata,
         "extracted_profile": structured_resume,
-        "evaluation_metrics": evaluation_metrics,
-        "markdown": markdown_content
+        "evaluation_metrics": evaluation_metrics
     }
-    response_data_dict.pop("markdown", None)
 
     return UnifiedEvaluateResponse(**response_data_dict)

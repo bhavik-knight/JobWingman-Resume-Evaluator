@@ -1,5 +1,4 @@
-# app/evaluate/schemas.py
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 class SeniorityAlignment(BaseModel):
     matched: bool
@@ -16,6 +15,13 @@ class EvaluationResponse(BaseModel):
     project_complexity_score: int
     metric_density_score: int
     seniority_alignment: SeniorityAlignment
-    core_skill_gaps: list[str]
-    matched_strengths: list[str]
+    core_skill_gaps: list[str] = Field(default_factory=list)
+    matched_strengths: list[str] = Field(default_factory=list)
     analytical_summary: str
+
+class EvaluationMetrics(BaseModel):
+    match_score: int
+    summary_analysis: str
+    missing_keywords: list[dict] = Field(default_factory=list)
+    tailoring_recommendations: list[str] = Field(default_factory=list)
+    suggestions: list[dict] = Field(default_factory=list)

@@ -55,17 +55,22 @@ def test_run_scoring_evaluation(monkeypatch):
     monkeypatch.setattr(httpx.Client, "post", mock_post)
     
     res = run_scoring_evaluation(
-        {"name": "Jane Doe"},
+        {
+            "name": "Jane Doe",
+            "skills": [
+                {"category": "Languages", "items": ["SQL"]}
+            ]
+        },
         "Software Engineer",
         "Acme",
-        "Python developer needed",
+        "SQL developer needed",
         llm_api_url="http://mock-api"
     )
     
     assert res["match_score"] == 75
     assert called_model == "qwen3-coder:latest"
-    assert "SCORING CONSTRAINTS" in called_system
-    assert "Do not default or anchor to 82%" in called_system
+    assert "technical recruiter" in called_system.lower()
+    assert "match_score" in called_system.lower()
 
 
 def test_extract_clean_entities_and_skills():

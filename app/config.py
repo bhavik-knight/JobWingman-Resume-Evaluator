@@ -16,6 +16,9 @@ logger = logging.getLogger("jobwingman-resume-evaluator")
 LLM_API_URL = os.getenv("LLM_API_URL", "http://localhost:11434")
 LLM_MODEL = os.getenv("LLM_MODEL", "llama3.1:8b")
 PARSING_MODEL = os.getenv("PARSING_MODEL", "qwen2.5:7b")
+GOOGLE_API_URL = os.getenv("GOOGLE_API_URL") or os.getenv("JWM_GEMINI_API_URL") or "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
+if GOOGLE_API_URL:
+    GOOGLE_API_URL = GOOGLE_API_URL.strip('"').strip("'")
 
 
 class MockDocument:

@@ -276,3 +276,22 @@ def run_extraction_pipeline(rawText: str, links_list: list[dict]) -> dict:
     Backwards compatibility wrapper delegating to extract_resume_pipeline.
     """
     return extract_resume_pipeline(rawText, links_list)
+
+
+async def run_unified_extraction_core(file) -> dict:
+    """
+    Direct asynchronous entry point that reads an UploadFile, converts it to markdown,
+    extracts links, and processes it through the pipeline.
+    """
+    from app.parsers.layout_segmenter import extract_clean_markdown
+    from app.extractor.link_extractor import extract_links
+    
+    content = await file.read()
+    raw_text = extract_clean_markdown(content)
+    links = extract_links(content)
+    
+    unified_dict = extract_resume_pipeline(raw_text, links)
+    return {
+        "extracted_profile": unified_dict,
+        "markdown": raw_text
+    }

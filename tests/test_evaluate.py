@@ -8,31 +8,26 @@ def mock_upload_file():
     return ("resume.pdf", io.BytesIO(b"%PDF-1.4 dummy pdf"), "application/pdf")
 
 
-@patch("app.routes.evaluate.converter")
-@patch("app.routes.evaluate.extract_structured_from_markdown")
+@patch("app.routes.evaluate.run_unified_extraction_core")
 @patch("app.routes.evaluate.run_scoring_evaluation")
-def test_evaluate_resume_success(mock_run_scoring, mock_extract, mock_converter, mock_upload_file, client):
-    # Setup mock converter
-    mock_result = MagicMock()
-    mock_doc = MagicMock()
-    mock_doc.export_to_markdown.return_value = "# John Doe"
-    mock_result.document = mock_doc
-    mock_converter.convert.return_value = mock_result
-
+def test_evaluate_resume_success(mock_run_scoring, mock_extract, mock_upload_file, client):
     # Setup mock structured extraction
     mock_extract.return_value = {
-        "name": "John Doe",
-        "email": "[john@doe.com](mailto:john@doe.com)",
-        "phone": "123-456-7890",
-        "linkedin": "",
-        "github": "",
-        "portfolio": "",
-        "summary": ["Summary line"],
-        "education": [{"school": "University of Science", "degree": "B.S. CS", "year": "2020"}],
-        "experience": [{"company": "Tech Corp", "role": "Software Engineer", "duration": "2020 - Present", "project_focus": None, "description": ["Developed features"]}],
-        "volunteer": [],
-        "projects": [],
-        "skills": [{"category": "Languages", "items": ["Python"]}]
+        "extracted_profile": {
+            "name": "John Doe",
+            "email": "[john@doe.com](mailto:john@doe.com)",
+            "phone": "123-456-7890",
+            "linkedin": "",
+            "github": "",
+            "portfolio": "",
+            "summary": ["Summary line"],
+            "education": [{"school": "University of Science", "degree": "B.S. CS", "year": "2020"}],
+            "experience": [{"company": "Tech Corp", "role": "Software Engineer", "duration": "2020 - Present", "project_focus": None, "description": ["Developed features"]}],
+            "volunteer": [],
+            "projects": [],
+            "skills": [{"category": "Languages", "items": ["Python"]}]
+        },
+        "markdown": "# John Doe"
     }
 
     # Setup mock scoring evaluation response
@@ -74,31 +69,26 @@ def test_evaluate_resume_success(mock_run_scoring, mock_extract, mock_converter,
     assert resp_json["evaluation_metrics"]["missing_keywords"][0]["category"] == "Frameworks"
 
 
-@patch("app.routes.evaluate.converter")
-@patch("app.routes.evaluate.extract_structured_from_markdown")
+@patch("app.routes.evaluate.run_unified_extraction_core")
 @patch("app.routes.evaluate.run_scoring_evaluation")
-def test_evaluate_resume_invalid_posting_date(mock_run_scoring, mock_extract, mock_converter, mock_upload_file, client):
-    # Setup mock converter
-    mock_result = MagicMock()
-    mock_doc = MagicMock()
-    mock_doc.export_to_markdown.return_value = "# John Doe"
-    mock_result.document = mock_doc
-    mock_converter.convert.return_value = mock_result
-
+def test_evaluate_resume_invalid_posting_date(mock_run_scoring, mock_extract, mock_upload_file, client):
     # Setup mock structured extraction
     mock_extract.return_value = {
-        "name": "John Doe",
-        "email": "[john@doe.com](mailto:john@doe.com)",
-        "phone": "123-456-7890",
-        "linkedin": "",
-        "github": "",
-        "portfolio": "",
-        "summary": ["Summary line"],
-        "education": [],
-        "experience": [],
-        "volunteer": [],
-        "projects": [],
-        "skills": []
+        "extracted_profile": {
+            "name": "John Doe",
+            "email": "[john@doe.com](mailto:john@doe.com)",
+            "phone": "123-456-7890",
+            "linkedin": "",
+            "github": "",
+            "portfolio": "",
+            "summary": ["Summary line"],
+            "education": [],
+            "experience": [],
+            "volunteer": [],
+            "projects": [],
+            "skills": []
+        },
+        "markdown": "# John Doe"
     }
 
     # Setup mock scoring evaluation response
@@ -125,31 +115,26 @@ def test_evaluate_resume_invalid_posting_date(mock_run_scoring, mock_extract, mo
     assert response.json()["job_metadata"]["job_posting_date"] == "not-a-date"
 
 
-@patch("app.routes.evaluate.converter")
-@patch("app.routes.evaluate.extract_structured_from_markdown")
+@patch("app.routes.evaluate.run_unified_extraction_core")
 @patch("app.routes.evaluate.run_scoring_evaluation")
-def test_evaluate_resume_invalid_deadline(mock_run_scoring, mock_extract, mock_converter, mock_upload_file, client):
-    # Setup mock converter
-    mock_result = MagicMock()
-    mock_doc = MagicMock()
-    mock_doc.export_to_markdown.return_value = "# John Doe"
-    mock_result.document = mock_doc
-    mock_converter.convert.return_value = mock_result
-
+def test_evaluate_resume_invalid_deadline(mock_run_scoring, mock_extract, mock_upload_file, client):
     # Setup mock structured extraction
     mock_extract.return_value = {
-        "name": "John Doe",
-        "email": "[john@doe.com](mailto:john@doe.com)",
-        "phone": "123-456-7890",
-        "linkedin": "",
-        "github": "",
-        "portfolio": "",
-        "summary": ["Summary line"],
-        "education": [],
-        "experience": [],
-        "volunteer": [],
-        "projects": [],
-        "skills": []
+        "extracted_profile": {
+            "name": "John Doe",
+            "email": "[john@doe.com](mailto:john@doe.com)",
+            "phone": "123-456-7890",
+            "linkedin": "",
+            "github": "",
+            "portfolio": "",
+            "summary": ["Summary line"],
+            "education": [],
+            "experience": [],
+            "volunteer": [],
+            "projects": [],
+            "skills": []
+        },
+        "markdown": "# John Doe"
     }
 
     # Setup mock scoring evaluation response
@@ -177,31 +162,26 @@ def test_evaluate_resume_invalid_deadline(mock_run_scoring, mock_extract, mock_c
     assert response.json()["job_metadata"]["deadline"] == "not-a-date"
 
 
-@patch("app.routes.evaluate.converter")
-@patch("app.routes.evaluate.extract_structured_from_markdown")
+@patch("app.routes.evaluate.run_unified_extraction_core")
 @patch("app.routes.evaluate.run_scoring_evaluation")
-def test_evaluate_resume_llm_failure_fallback(mock_run_scoring, mock_extract, mock_converter, mock_upload_file, client):
-    # Setup mock converter
-    mock_result = MagicMock()
-    mock_doc = MagicMock()
-    mock_doc.export_to_markdown.return_value = "# John Doe"
-    mock_result.document = mock_doc
-    mock_converter.convert.return_value = mock_result
-
+def test_evaluate_resume_llm_failure_fallback(mock_run_scoring, mock_extract, mock_upload_file, client):
     # Setup mock structured extraction
     mock_extract.return_value = {
-        "name": "John Doe",
-        "email": "[john@doe.com](mailto:john@doe.com)",
-        "phone": "123-456-7890",
-        "linkedin": "",
-        "github": "",
-        "portfolio": "",
-        "summary": [],
-        "education": [],
-        "experience": [],
-        "volunteer": [],
-        "projects": [],
-        "skills": []
+        "extracted_profile": {
+            "name": "John Doe",
+            "email": "[john@doe.com](mailto:john@doe.com)",
+            "phone": "123-456-7890",
+            "linkedin": "",
+            "github": "",
+            "portfolio": "",
+            "summary": [],
+            "education": [],
+            "experience": [],
+            "volunteer": [],
+            "projects": [],
+            "skills": []
+        },
+        "markdown": "# John Doe"
     }
 
     # Simulate scoring loop timeout/failure
@@ -222,8 +202,8 @@ def test_evaluate_resume_llm_failure_fallback(mock_run_scoring, mock_extract, mo
 
     assert response.status_code == 200
     resp_json = response.json()
-    # Should fallback to default score 50 and fallback message
-    assert resp_json["evaluation_metrics"]["match_score"] == 50
+    # Should fallback to default score of -1
+    assert resp_json["evaluation_metrics"]["match_score"] == -1
     assert "Failed to generate alignment analysis" in resp_json["evaluation_metrics"]["summary_analysis"]
 
 
