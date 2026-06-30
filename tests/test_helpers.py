@@ -1,4 +1,4 @@
-from app.routes.helpers import (
+from app.api.v1.helpers import (
     clean_duration,
     segment_markdown,
     preprocess_scrambled_layout,

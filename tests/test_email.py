@@ -11,7 +11,7 @@ def mock_email_payload():
     }
 
 
-@patch("app.routes.email.query_llm")
+@patch("app.api.v1.email.query_llm")
 def test_generate_email_success(mock_query, mock_email_payload, client):
     # Setup mock LLM response
     mock_query.return_value = "Subject: Hello World!\n\nThis is a follow-up email from John Doe."
@@ -24,7 +24,7 @@ def test_generate_email_success(mock_query, mock_email_payload, client):
     assert json_resp["body"] == "This is a follow-up email from John Doe."
 
 
-@patch("app.routes.email.query_llm")
+@patch("app.api.v1.email.query_llm")
 def test_generate_email_success_no_subject_header(mock_query, mock_email_payload, client):
     # Setup mock LLM response without Subject: header
     mock_query.return_value = "This is a follow-up email body."
@@ -37,7 +37,7 @@ def test_generate_email_success_no_subject_header(mock_query, mock_email_payload
     assert json_resp["body"] == "This is a follow-up email body."
 
 
-@patch("app.routes.email.query_llm")
+@patch("app.api.v1.email.query_llm")
 def test_generate_email_fallback(mock_query, mock_email_payload, client):
     # Setup mock LLM to return None (error/timeout)
     mock_query.return_value = None

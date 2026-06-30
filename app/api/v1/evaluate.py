@@ -10,7 +10,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile, Request
 
 from app.core.config import LLM_API_URL
 from app.core.database import insert_parsing_log
-from app.routes.helpers import run_scoring_evaluation
+from app.api.v1.helpers import run_scoring_evaluation
 from app.models.alignment import (
     JobMetadata,
     JobReferral,

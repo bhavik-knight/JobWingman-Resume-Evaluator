@@ -2,11 +2,11 @@ import io
 from unittest.mock import patch, MagicMock
 import pytest
 
-from app.routes.extract import ExtractStructuredResponse
+from app.api.v1.extract import ExtractStructuredResponse
 
 @patch("app.parsers.layout_segmenter.extract_clean_markdown")
 @patch("app.services.extraction.link_extractor.extract_links")
-@patch("app.routes.parse.extract_resume_pipeline")
+@patch("app.api.v1.parse.extract_resume_pipeline")
 def test_parse_resume_success(mock_extract_pipeline, mock_extract_links, mock_extract_md, client):
     # Setup mocks
     mock_extract_md.return_value = "# John Doe\nEmail: john@doe.com"

@@ -9,7 +9,7 @@ from app.parsers.schema_validator import (
 )
 from app.services.evaluation.scorer import run_scoring_evaluation
 
-logger = logging.getLogger("jobwingman-resume-evaluator.routes.helpers")
+logger = logging.getLogger("jobwingman-resume-evaluator.api.v1.helpers")
 
 __all__ = [
     "clean_duration",

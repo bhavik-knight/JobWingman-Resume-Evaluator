@@ -16,9 +16,9 @@ def mock_resume_payload():
     }
 
 
-@patch("app.routes.compilation.shutil.which")
-@patch("app.routes.compilation.subprocess.Popen")
-@patch("app.routes.compilation.Path.exists")
+@patch("app.api.v1.compilation.shutil.which")
+@patch("app.api.v1.compilation.subprocess.Popen")
+@patch("app.api.v1.compilation.Path.exists")
 def test_compile_typst_success(mock_exists, mock_popen, mock_which, mock_resume_payload, client):
     # Setup mocks
     mock_which.return_value = "/usr/local/bin/typst"
@@ -36,12 +36,12 @@ def test_compile_typst_success(mock_exists, mock_popen, mock_which, mock_resume_
     assert response.content == b"%PDF-1.4 mock pdf binary bytes"
 
 
-@patch("app.routes.compilation.shutil.which")
+@patch("app.api.v1.compilation.shutil.which")
 def test_compile_typst_missing_binary(mock_which, mock_resume_payload, client):
     # Typst not found on system
     mock_which.return_value = None
 
-    with patch("app.routes.compilation.Path.exists") as mock_exists:
+    with patch("app.api.v1.compilation.Path.exists") as mock_exists:
         mock_exists.return_value = False  # Home directory also doesn't contain it
 
         response = client.post("/api/v1/compile-typst", json=mock_resume_payload)
@@ -49,9 +49,9 @@ def test_compile_typst_missing_binary(mock_which, mock_resume_payload, client):
         assert "Typst CLI compiler not found" in response.json()["detail"]
 
 
-@patch("app.routes.compilation.shutil.which")
-@patch("app.routes.compilation.subprocess.Popen")
-@patch("app.routes.compilation.Path.exists")
+@patch("app.api.v1.compilation.shutil.which")
+@patch("app.api.v1.compilation.subprocess.Popen")
+@patch("app.api.v1.compilation.Path.exists")
 def test_compile_typst_failure(mock_exists, mock_popen, mock_which, mock_resume_payload, client):
     # Setup mocks for failed compilation
     mock_which.return_value = "/usr/local/bin/typst"

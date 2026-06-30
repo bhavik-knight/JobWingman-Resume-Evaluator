@@ -8,8 +8,8 @@ def mock_upload_file():
     return ("resume.pdf", io.BytesIO(b"%PDF-1.4 dummy pdf"), "application/pdf")
 
 
-@patch("app.routes.evaluate.run_unified_extraction_core")
-@patch("app.routes.evaluate.run_scoring_evaluation")
+@patch("app.api.v1.evaluate.run_unified_extraction_core")
+@patch("app.api.v1.evaluate.run_scoring_evaluation")
 def test_evaluate_resume_success(mock_run_scoring, mock_extract, mock_upload_file, client):
     # Setup mock structured extraction
     mock_extract.return_value = {
@@ -69,8 +69,8 @@ def test_evaluate_resume_success(mock_run_scoring, mock_extract, mock_upload_fil
     assert resp_json["evaluation_metrics"]["missing_keywords"][0]["category"] == "Frameworks"
 
 
-@patch("app.routes.evaluate.run_unified_extraction_core")
-@patch("app.routes.evaluate.run_scoring_evaluation")
+@patch("app.api.v1.evaluate.run_unified_extraction_core")
+@patch("app.api.v1.evaluate.run_scoring_evaluation")
 def test_evaluate_resume_invalid_posting_date(mock_run_scoring, mock_extract, mock_upload_file, client):
     # Setup mock structured extraction
     mock_extract.return_value = {
@@ -115,8 +115,8 @@ def test_evaluate_resume_invalid_posting_date(mock_run_scoring, mock_extract, mo
     assert response.json()["job_metadata"]["job_posting_date"] == "not-a-date"
 
 
-@patch("app.routes.evaluate.run_unified_extraction_core")
-@patch("app.routes.evaluate.run_scoring_evaluation")
+@patch("app.api.v1.evaluate.run_unified_extraction_core")
+@patch("app.api.v1.evaluate.run_scoring_evaluation")
 def test_evaluate_resume_invalid_deadline(mock_run_scoring, mock_extract, mock_upload_file, client):
     # Setup mock structured extraction
     mock_extract.return_value = {
@@ -162,8 +162,8 @@ def test_evaluate_resume_invalid_deadline(mock_run_scoring, mock_extract, mock_u
     assert response.json()["job_metadata"]["deadline"] == "not-a-date"
 
 
-@patch("app.routes.evaluate.run_unified_extraction_core")
-@patch("app.routes.evaluate.run_scoring_evaluation")
+@patch("app.api.v1.evaluate.run_unified_extraction_core")
+@patch("app.api.v1.evaluate.run_scoring_evaluation")
 def test_evaluate_resume_llm_failure_fallback(mock_run_scoring, mock_extract, mock_upload_file, client):
     # Setup mock structured extraction
     mock_extract.return_value = {
@@ -207,7 +207,7 @@ def test_evaluate_resume_llm_failure_fallback(mock_run_scoring, mock_extract, mo
     assert "Failed to generate alignment analysis" in resp_json["evaluation_metrics"]["summary_analysis"]
 
 
-@patch("app.routes.evaluate.compute_job_alignment")
+@patch("app.api.v1.evaluate.compute_job_alignment")
 def test_evaluate_json_success(mock_alignment, client):
     mock_alignment.return_value = {
         "match_score": 85,
