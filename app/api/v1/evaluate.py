@@ -20,7 +20,7 @@ from app.models.alignment import (
 )
 from app.services.evaluation.evaluator_engine import compute_job_alignment
 from app.services.extraction.orchestrator import run_unified_extraction_core
-from app.services.evaluation.schemas import (
+from app.models.evaluation import (
     SeniorityAlignment,
     EvaluationRequest,
     EvaluationResponse,

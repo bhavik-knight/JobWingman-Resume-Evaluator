@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
 
 from app.core.database import insert_parsing_log
-from app.api.v1.extract import ExtractStructuredResponse
+from app.models.extraction import ExtractStructuredResponse
 from app.models.alignment import ParseRawResponse
 from app.services.extraction.orchestrator import extract_resume_pipeline
 

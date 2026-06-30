@@ -1,12 +1,15 @@
 from pydantic import BaseModel, Field
 
+
 class SeniorityAlignment(BaseModel):
     matched: bool
     reason: str
 
+
 class EvaluationRequest(BaseModel):
     resume_data: dict
     job_description: str
+
 
 class EvaluationResponse(BaseModel):
     match_score: int
@@ -18,6 +21,7 @@ class EvaluationResponse(BaseModel):
     core_skill_gaps: list[str] = Field(default_factory=list)
     matched_strengths: list[str] = Field(default_factory=list)
     analytical_summary: str
+
 
 class EvaluationMetrics(BaseModel):
     match_score: int

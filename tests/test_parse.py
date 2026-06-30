@@ -2,7 +2,7 @@ import io
 from unittest.mock import patch, MagicMock
 import pytest
 
-from app.api.v1.extract import ExtractStructuredResponse
+from app.models.extraction import ExtractStructuredResponse
 
 @patch("app.parsers.layout_segmenter.extract_clean_markdown")
 @patch("app.services.extraction.link_extractor.extract_links")

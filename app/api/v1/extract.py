@@ -2,32 +2,12 @@
 import logging
 import json
 from fastapi import APIRouter, HTTPException, Form
-from pydantic import BaseModel
-from typing import Optional
 
-from app.models.alignment import ExperienceItem, SkillCategory, ProjectItem, EducationItem, AwardWorkshopItem, ExtraCurricularItem
+from app.models.extraction import ExtractStructuredResponse
 from app.services.extraction.orchestrator import extract_resume_pipeline
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.extract")
 router = APIRouter(prefix="/api/v1")
-
-
-class ExtractStructuredResponse(BaseModel):
-    name: str
-    email: str
-    phone: str
-    linkedin: Optional[str] = None
-    github: Optional[str] = None
-    portfolio: Optional[str] = None
-    Summary: list[str] = []
-    ProfessionalExperience: list[ExperienceItem] = []
-    VolunteerExperience: list[ExperienceItem] = []
-    Skills: list[SkillCategory] = []
-    Education: list[EducationItem] = []
-    Projects: list[ProjectItem] = []
-    AwardsWorkshops: list[AwardWorkshopItem] = []
-    ExtraCurriculars: list[ExtraCurricularItem] = []
-    seniority_level: str = "Junior"
 
 
 @router.post("/extract-structured", response_model=ExtractStructuredResponse)
