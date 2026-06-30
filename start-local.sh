@@ -6,7 +6,7 @@ CWD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$CWD"
 
 echo "=========================================================="
-echo "   JobWingman Resume Evaluator - Automated Setup & Run"
+echo "   JobWingman Resume Evaluator - Local Start Orchestrator"
 echo "=========================================================="
 
 # 1. Install / Verify Ollama
@@ -59,39 +59,42 @@ BASE_MODEL=${BASE_MODEL:-qwen2.5:7b}
 echo "[+] Pulling Ollama target model $BASE_MODEL..."
 ollama pull $BASE_MODEL
 
+# Pull fallback model if it is the default llama3.1:8b
+echo "[+] Pulling fallback model llama3.1:8b..."
+ollama pull llama3.1:8b
+
 # 4. Verify / Run PostgreSQL Docker Container
 if ! command -v docker &> /dev/null; then
-    echo "[!] Error: Docker is not installed or not in PATH."
-    echo "Please install Docker to run the database and container."
-    exit 1
-fi
-
-echo "[+] Verifying PostgreSQL database container..."
-if [ "$(docker ps -q -f name=jobwingman-postgres)" ]; then
-    echo "[✓] Postgres container is already running."
+    echo "[!] Warning: Docker is not installed. Running PostgreSQL in Docker is skipped."
+    echo "If you have a local PostgreSQL instance running, please verify its connection."
 else
-    if [ "$(docker ps -aq -f name=jobwingman-postgres)" ]; then
-        echo "[+] Starting existing stopped Postgres container..."
-        docker start jobwingman-postgres
+    echo "[+] Verifying PostgreSQL database container..."
+    if [ "$(docker ps -q -f name=jobwingman-postgres)" ]; then
+        echo "[✓] Postgres container is already running."
     else
-        echo "[+] Starting a new Postgres container (jobwingman-postgres) on port $DB_PORT..."
-        docker run -d \
-            --name jobwingman-postgres \
-            -p ${DB_PORT}:5432 \
-            -e POSTGRES_USER=${DB_USER} \
-            -e POSTGRES_PASSWORD=${DB_PASSWORD} \
-            -e POSTGRES_DB=${DB_NAME} \
-            postgres:15-alpine
+        if [ "$(docker ps -aq -f name=jobwingman-postgres)" ]; then
+            echo "[+] Starting existing stopped Postgres container..."
+            docker start jobwingman-postgres
+        else
+            echo "[+] Starting a new Postgres container (jobwingman-postgres) on port $DB_PORT..."
+            docker run -d \
+                --name jobwingman-postgres \
+                -p ${DB_PORT}:5432 \
+                -e POSTGRES_USER=${DB_USER} \
+                -e POSTGRES_PASSWORD=${DB_PASSWORD} \
+                -e POSTGRES_DB=${DB_NAME} \
+                postgres:15-alpine
+        fi
+        # Wait for postgres to be ready
+        echo "Waiting for PostgreSQL database to start up..."
+        sleep 3
     fi
-    # Wait for postgres to be ready
-    echo "Waiting for PostgreSQL database to start up..."
-    sleep 3
+
+    # 5. Build and Run JobWingman-Resume-Evaluator Docker
+    echo "[+] Building JobWingman-Resume-Evaluator docker image..."
+    docker build -t jobwingman-resume-evaluator .
+
+    echo "[+] Running JobWingman-Resume-Evaluator docker container..."
+    # Using --network host on Linux allows seamless connection to host's Ollama and Postgres
+    docker run --rm -it --network host --env-file .env jobwingman-resume-evaluator
 fi
-
-# 5. Build and Run JobWingman-Resume-Evaluator Docker
-echo "[+] Building JobWingman-Resume-Evaluator docker image..."
-docker build -t jobwingman-resume-evaluator .
-
-echo "[+] Running JobWingman-Resume-Evaluator docker container..."
-# Using --network host on Linux allows seamless connection to host's Ollama and Postgres
-docker run --rm -it --network host --env-file .env jobwingman-resume-evaluator

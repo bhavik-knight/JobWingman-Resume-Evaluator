@@ -21,8 +21,8 @@ RUN curl -L -o typst.tar.xz https://github.com/typst/typst/releases/download/v0.
 
 # Install uv and application dependencies
 RUN pip install --no-cache-dir uv
-COPY pyproject.toml .
-RUN uv pip install --system --no-cache .
+COPY pyproject.toml uv.lock ./
+RUN uv pip install --system --no-cache -r pyproject.toml
 
 COPY . .
 

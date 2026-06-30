@@ -17,8 +17,8 @@ The service utilizes a multi-stage sequential chunk execution loop that operates
 ### Automated Quick Start
 For a fully automated setup that installs system dependencies (`uv`, `ollama`), pulls target models (`qwen2.5:7b`), starts PostgreSQL in Docker, builds the microservice image, and runs the container with the environment loaded:
 ```bash
-chmod +x setup-and-run.sh
-./setup-and-run.sh
+chmod +x start-local.sh
+./start-local.sh
 ```
 
 ### Local Development Setup
