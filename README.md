@@ -130,3 +130,14 @@ Parses a resume PDF file and returns a structured JSON payload matching our stri
   ]
 }
 ```
+
+---
+
+## Documentation Deep Dives
+
+To understand the internal workings, pipelines, and life cycle of the parsing microservice, refer to the following visual guides:
+
+*   **[System Architecture](docs/architecture.md)**: Details structural component layouts, route boundaries, and external integration layers.
+*   **[Resume Ingestion Process Flow](docs/process_flow.md)**: Visualizes the multi-stage document conversion, targeted sub-loops, and normalization pipelines.
+*   **[LLM Routing & Fallback State Machine](docs/state_machine.md)**: Governs provider selection, API validations, and Ollama model retry states.
+*   **[Request-Response Sequence Lifecycle](docs/sequence_diagram.md)**: Tracks complete end-to-end client-to-inference transaction paths.
