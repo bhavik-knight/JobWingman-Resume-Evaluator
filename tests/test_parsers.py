@@ -73,6 +73,52 @@ def test_run_scoring_evaluation(monkeypatch):
     assert "match_score" in called_system.lower()
 
 
+def test_run_scoring_evaluation_gemini(monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    called_url = None
+    called_headers = None
+    called_json = None
+    
+    class MockResponse:
+        status_code = 200
+        def json(self):
+            return {
+                "candidates": [{
+                    "content": {
+                        "parts": [{
+                            "text": '{"match_score": 90, "summary_analysis": "Excellent match", "missing_keywords": [], "tailoring_recommendations": [], "suggestions": []}'
+                        }]
+                    }
+                }]
+            }
+            
+    def mock_post(self, url, json, headers, **kwargs):
+        nonlocal called_url, called_headers, called_json
+        called_url = url
+        called_headers = headers
+        called_json = json
+        return MockResponse()
+        
+    import httpx
+    monkeypatch.setattr(httpx.Client, "post", mock_post)
+    
+    res = run_scoring_evaluation(
+        {
+            "name": "Jane Doe",
+            "skills": [
+                {"category": "Languages", "items": ["SQL"]}
+            ]
+        },
+        "Software Engineer",
+        "Acme",
+        "SQL developer needed",
+        model_provider="gemini"
+    )
+    
+    assert res["match_score"] == 90
+    assert "key=test-google-key" in called_url or called_headers.get("X-goog-api-key") == "test-google-key"
+
+
 def test_extract_clean_entities_and_skills():
     from app.parsers.entity_tagger import extract_clean_entities, extract_clean_skills
     

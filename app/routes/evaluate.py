@@ -52,7 +52,8 @@ async def evaluate_resume(
     job_posting_date: str = Form(None),
     deadline: str = Form(None),
     referral_name: str = Form(None),
-    referral_email: str = Form(None)
+    referral_email: str = Form(None),
+    model_provider: str = Form("ollama")
 ):
     content_type = request.headers.get("content-type", "")
     
@@ -127,7 +128,8 @@ async def evaluate_resume(
             position,
             company,
             job_description,
-            LLM_API_URL
+            LLM_API_URL,
+            model_provider
         )
         
         # Defensive normalization for missing_keywords array
