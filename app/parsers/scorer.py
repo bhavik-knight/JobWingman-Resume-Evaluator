@@ -4,7 +4,7 @@ import logging
 import os
 import re
 import httpx
-from app.config import LLM_API_URL, GOOGLE_API_URL
+from app.core.config import LLM_API_URL, GOOGLE_API_URL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.scorer")
 

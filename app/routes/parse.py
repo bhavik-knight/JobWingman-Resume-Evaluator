@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
 
 from app.core.database import insert_parsing_log
 from app.routes.extract import ExtractStructuredResponse
-from app.schemas.alignment import ParseRawResponse
+from app.models.alignment import ParseRawResponse
 from app.extractor.orchestrator import extract_resume_pipeline
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.parse")

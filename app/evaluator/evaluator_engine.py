@@ -3,10 +3,10 @@ import json
 import logging
 import httpx
 import re
-from app.config import LLM_API_URL
+from app.core.config import LLM_API_URL
 from app.prompts.evaluation_templates import EVALUATION_TEMPLATE
 from app.evaluator.ats_engine import compute_deterministic_ats_matrix
-from app.schemas.alignment import EvaluationMetrics
+from app.models.alignment import EvaluationMetrics
 
 logger = logging.getLogger("jobwingman-resume-evaluator.evaluator.evaluator_engine")
 

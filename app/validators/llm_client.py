@@ -2,7 +2,7 @@ import os
 import re
 import httpx
 import logging
-from app.config import LLM_API_URL
+from app.core.config import LLM_API_URL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.validators.llm_client")
 

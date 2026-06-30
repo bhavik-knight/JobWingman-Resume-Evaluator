@@ -8,10 +8,10 @@ from typing import Union
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, Request
 
-from app.config import LLM_API_URL
+from app.core.config import LLM_API_URL
 from app.core.database import insert_parsing_log
 from app.routes.helpers import run_scoring_evaluation
-from app.schemas.alignment import (
+from app.models.alignment import (
     JobMetadata,
     JobReferral,
     EvaluationMetrics,

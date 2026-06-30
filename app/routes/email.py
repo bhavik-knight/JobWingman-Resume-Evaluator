@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter
 
 from app.core.agents import query_llm
-from app.schemas.alignment import EmailRequest, EmailResponse
+from app.models.alignment import EmailRequest, EmailResponse
 from app.core.prompts import read_prompt
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.email")

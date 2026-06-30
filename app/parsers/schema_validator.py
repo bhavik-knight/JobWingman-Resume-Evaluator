@@ -2,7 +2,7 @@
 import logging
 import re
 import sys
-from app.schemas.alignment import StructuredResume
+from app.models.alignment import StructuredResume
 from app.validators import fallback_resume_parse, fallback_extract_year, query_sub_loop
 
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.schema_validator")

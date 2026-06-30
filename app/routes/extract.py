@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Form
 from pydantic import BaseModel
 from typing import Optional
 
-from app.schemas.alignment import ExperienceItem, SkillCategory, ProjectItem, EducationItem, AwardWorkshopItem, ExtraCurricularItem
+from app.models.alignment import ExperienceItem, SkillCategory, ProjectItem, EducationItem, AwardWorkshopItem, ExtraCurricularItem
 from app.extractor.orchestrator import extract_resume_pipeline
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.extract")

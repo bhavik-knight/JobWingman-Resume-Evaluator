@@ -2,7 +2,7 @@ import logging
 import re
 import httpx
 
-from app.config import LLM_API_URL, LLM_MODEL
+from app.core.config import LLM_API_URL, LLM_MODEL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.agents.llm")
 

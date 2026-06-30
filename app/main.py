@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.core.database import init_db
@@ -7,12 +8,12 @@ from app.routes.evaluate import router as evaluate_router
 from app.routes.parse import router as parse_router
 from app.routes.extract import router as extract_router
 
-app = FastAPI(title="JobWingman ML Service", version="1.0.0")
-
-
-@app.on_event("startup")
-def startup_event():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     init_db()
+    yield
+
+app = FastAPI(title="JobWingman ML Service", version="1.0.0", lifespan=lifespan)
 
 
 # Mount modular route controllers

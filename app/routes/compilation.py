@@ -77,7 +77,7 @@ async def compile_typst(resume: StructuredResume):
 
     try:
         # Convert Pydantic object to JSON string
-        resume_json = json.dumps(resume.dict())
+        resume_json = json.dumps(resume.model_dump())
 
         # Compile PDF directly to stdout (using '-' as output)
         process = subprocess.Popen(
