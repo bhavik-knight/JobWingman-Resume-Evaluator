@@ -4,12 +4,13 @@ import logging
 import os
 import re
 import httpx
+from pathlib import Path
 from app.core.config import LLM_API_URL, GOOGLE_API_URL, GOOGLE_API_KEY, LLM_GENERATIVE_MODEL, LLM_MODEL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.scorer")
 
-LOCAL_PROMPT_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "prompts", "local_evaluation_rubric.md"))
-EVALUATION_RUBRIC_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "prompts", "evaluation_rubric.md"))
+LOCAL_PROMPT_PATH = (Path(__file__).resolve().parent / ".." / ".." / "prompts" / "local_evaluation_rubric.md").resolve()
+EVALUATION_RUBRIC_PATH = (Path(__file__).resolve().parent / ".." / ".." / "prompts" / "evaluation_rubric.md").resolve()
 
 
 def run_scoring_evaluation(structured_resume_dict: dict, position: str, company: str, job_description: str, llm_api_url: str = None, model_provider: str = "ollama") -> dict:
@@ -19,8 +20,7 @@ def run_scoring_evaluation(structured_resume_dict: dict, position: str, company:
     if llm_api_url is None:
         llm_api_url = LLM_API_URL
 
-    with open(EVALUATION_RUBRIC_PATH, "r", encoding="utf-8") as f:
-        prompt_template = f.read()
+    prompt_template = EVALUATION_RUBRIC_PATH.read_text(encoding="utf-8")
     agent_system = prompt_template.format(
         position=position,
         company=company,
@@ -79,9 +79,8 @@ def run_scoring_evaluation(structured_resume_dict: dict, position: str, company:
 
     # Local Ollama loop
     logger.info("Routing evaluation locally via Ollama instance infrastructure.")
-    if os.path.exists(LOCAL_PROMPT_PATH):
-        with open(LOCAL_PROMPT_PATH, "r", encoding="utf-8") as f:
-            local_system_prompt_template = f.read().strip()
+    if LOCAL_PROMPT_PATH.exists():
+        local_system_prompt_template = LOCAL_PROMPT_PATH.read_text(encoding="utf-8").strip()
         local_system_prompt = local_system_prompt_template.format(
             position=position,
             company=company,
