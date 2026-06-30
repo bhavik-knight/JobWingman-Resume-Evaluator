@@ -4,7 +4,7 @@ JobWingman-Resume-Evaluator is a high-fidelity, deterministic resume ingestion a
 
 ## Core Architecture
 The service utilizes a multi-stage sequential chunk execution loop that operates on a case-insensitive segmented markdown parsing strategy:
-1. **Document Conversion**: Natively processes and converts input PDFs into structured Markdown using Docling.
+1. **Document Conversion**: Natively processes and converts input PDFs into structured Markdown using PyMuPDF.
 2. **Scrambled Layout Preprocessing**: Automatically identifies table fragments (e.g. education details) that bleed across sections, restoring them to their correct context.
 3. **Targeted Sub-Loop Ingestion**: Sequentially queries local LLM sub-agents using **qwen2.5:7b** for each main resume section (Education, Projects, Skills, and Experience).
 4. **GRPO Arbitrator Pass**: Runs a structural data auditor to align the parsed sections against raw Markdown, ensuring zero hallucination drift.

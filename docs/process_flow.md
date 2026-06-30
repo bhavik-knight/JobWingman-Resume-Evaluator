@@ -9,8 +9,8 @@ flowchart TD
     Start([Upload Resume PDF]) --> Ingest[Extract Raw Bytes]
     
     subgraph Conversion_Stage ["Stage 1: Document Conversion"]
-        Ingest --> DoclingConvert["Convert PDF to Markdown via Docling"]
-        DoclingConvert --> ExtractLinks["Extract Interactive PDF Links/Hyperlinks"]
+        Ingest --> PyMuPDFConvert["Convert PDF to Markdown via PyMuPDF"]
+        PyMuPDFConvert --> ExtractLinks["Extract Interactive PDF Links/Hyperlinks"]
     end
 
     subgraph Segmentation_Stage ["Stage 2: Layout Segmentation"]
@@ -44,7 +44,7 @@ flowchart TD
     classDef check fill:#fef3c7,stroke:#d97706,color:#78350f;
     classDef process fill:#eff6ff,stroke:#2563eb,color:#1e3a8a;
     
-    class DoclingConvert,ExtractLinks,LayoutSegment,CleanMarkdown,ExtractSec,MapSkills,MapExp,MapEdu,MapProj,GRPOArbitration,CorrectData,NormalizationPass,MatchLinks process;
+    class PyMuPDFConvert,ExtractLinks,LayoutSegment,CleanMarkdown,ExtractSec,MapSkills,MapExp,MapEdu,MapProj,GRPOArbitration,CorrectData,NormalizationPass,MatchLinks process;
     class AuditCheck check;
     class Start,End stage;
 ```

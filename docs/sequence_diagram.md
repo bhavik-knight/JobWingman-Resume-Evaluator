@@ -10,7 +10,7 @@ sequenceDiagram
     actor Client as Client / Frontend
     participant API as FastAPI Router
     participant Orchestrator as Ingestion Orchestrator
-    participant Docling as Docling / PyMuPDF
+    participant PyMuPDF as PyMuPDF
     participant Gateway as LLM Inference Gateway
     participant Ollama as Ollama Local Host
     participant DB as PostgreSQL DB
@@ -21,15 +21,15 @@ sequenceDiagram
     API->>Orchestrator: extract_resume_pipeline(raw_pdf_bytes)
     activate Orchestrator
     
-    Orchestrator->>Docling: Convert PDF to Markdown text
-    activate Docling
-    Docling-->>Orchestrator: Markdown text
-    deactivate Docling
+    Orchestrator->>PyMuPDF: Convert PDF to Markdown text
+    activate PyMuPDF
+    PyMuPDF-->>Orchestrator: Markdown text
+    deactivate PyMuPDF
 
-    Orchestrator->>Docling: Extract metadata and links
-    activate Docling
-    Docling-->>Orchestrator: List of links
-    deactivate Docling
+    Orchestrator->>PyMuPDF: Extract metadata and links
+    activate PyMuPDF
+    PyMuPDF-->>Orchestrator: List of links
+    deactivate PyMuPDF
 
     Orchestrator->>Orchestrator: Segment sections & clean markdown
     
@@ -70,7 +70,7 @@ sequenceDiagram
 ## Step-by-Step Sequence Walkthrough
 
 1. **Client Request**: Initiates the parsing request by providing the raw PDF multipart payload.
-2. **Docling Ingestion**: The PDF is parsed natively and converted to standard Markdown. Link lists are extracted concurrently.
+2. **PyMuPDF Ingestion**: The PDF is parsed natively and converted to standard Markdown. Link lists are extracted concurrently.
 3. **Segmentation Pass**: Regex templates segment the parsed content into sections to avoid cross-contamination.
 4. **Sub-Agent Processing**: Queries are dispatched to Ollama for each block.
 5. **Data Arbitration**: Runs the GRPO verification pass to check for missing items.

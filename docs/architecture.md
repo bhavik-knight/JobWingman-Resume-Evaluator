@@ -24,8 +24,8 @@ graph TD
     end
 
     subgraph Data_Flow ["Ingestion Pipeline"]
-        Ingestion --> Docling["Docling Document Converter"]
-        Docling --> Segmenter["Layout Segmenter & Heuristics"]
+        Ingestion --> PyMuPDF["PyMuPDF Document Converter"]
+        PyMuPDF --> Segmenter["Layout Segmenter & Heuristics"]
         Segmenter --> SubLoop["Sub-Agent Section Queries"]
         SubLoop --> Arbitrator["GRPO Arbitrator Pass"]
         Arbitrator --> Normalizer["Pydantic Validation & Link Normalizer"]
