@@ -13,7 +13,7 @@ from app.prompts.resume_templates import (
     ARBITRATOR_TEMPLATE,
 )
 from app.parsers.schema_validator import SKILLS_TEMPLATE
-from app.extractor.utils import (
+from app.services.extraction.utils import (
     inject_links_to_structured_data,
     clean_hallucinated_links_from_fields,
 )
@@ -284,7 +284,7 @@ async def run_unified_extraction_core(file) -> dict:
     extracts links, and processes it through the pipeline.
     """
     from app.parsers.layout_segmenter import extract_clean_markdown
-    from app.extractor.link_extractor import extract_links
+    from app.services.extraction.link_extractor import extract_links
     
     content = await file.read()
     raw_text = extract_clean_markdown(content)

@@ -162,7 +162,7 @@ def test_extract_structured_from_markdown_links(monkeypatch):
     from unittest.mock import patch
     
     
-    with patch("app.extractor.orchestrator.query_sub_loop") as mock_query:
+    with patch("app.services.extraction.orchestrator.query_sub_loop") as mock_query:
         mock_query.side_effect = [
             {"name": "Bhavik Bhagat", "email": ""},  # 1. metadata
             {"ProfessionalExperience": []},          # 2. professional_experience
@@ -195,7 +195,7 @@ def test_awards_and_extracurriculars_empty_defaults():
     from app.parsers.schema_validator import extract_structured_from_markdown
     from unittest.mock import patch
     
-    with patch("app.extractor.orchestrator.query_sub_loop") as mock_query:
+    with patch("app.services.extraction.orchestrator.query_sub_loop") as mock_query:
         mock_query.side_effect = [
             {"name": "Test Candidate", "email": ""}, # 1. metadata
             {"ProfessionalExperience": []},          # 2. professional_experience
@@ -216,7 +216,7 @@ def test_awards_and_extracurriculars_empty_defaults():
 
 
 def test_clean_hallucinated_links_from_fields():
-    from app.extractor.utils import clean_hallucinated_links_from_fields
+    from app.services.extraction.utils import clean_hallucinated_links_from_fields
 
     mock_data = {
         "Summary": [
@@ -356,7 +356,7 @@ def test_sanitize_extracted_data():
 
 
 def test_aligned_extract_resume_pipeline_newlines(monkeypatch):
-    import app.extractor.orchestrator as orch
+    import app.services.extraction.orchestrator as orch
     import app.parsers.schema_validator as sv
     
     received_text = None

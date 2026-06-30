@@ -5,7 +5,7 @@ import pytest
 from app.routes.extract import ExtractStructuredResponse
 
 @patch("app.parsers.layout_segmenter.extract_clean_markdown")
-@patch("app.extractor.link_extractor.extract_links")
+@patch("app.services.extraction.link_extractor.extract_links")
 @patch("app.routes.parse.extract_resume_pipeline")
 def test_parse_resume_success(mock_extract_pipeline, mock_extract_links, mock_extract_md, client):
     # Setup mocks
@@ -74,7 +74,7 @@ def test_parse_resume_conversion_failure(mock_extract_md, client):
 
 
 @patch("app.parsers.layout_segmenter.extract_clean_markdown")
-@patch("app.extractor.link_extractor.extract_links")
+@patch("app.services.extraction.link_extractor.extract_links")
 def test_parse_resume_raw_success(mock_extract_links, mock_extract_markdown, client):
     mock_extract_markdown.return_value = "This is raw text on page."
     mock_extract_links.return_value = [

@@ -8,7 +8,8 @@ from app.core.config import LLM_API_URL, GOOGLE_API_URL
 
 logger = logging.getLogger("jobwingman-resume-evaluator.parsers.scorer")
 
-LOCAL_PROMPT_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "prompts", "local_evaluation_rubric.md")
+LOCAL_PROMPT_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "prompts", "local_evaluation_rubric.md"))
+EVALUATION_RUBRIC_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "prompts", "evaluation_rubric.md"))
 
 
 def run_scoring_evaluation(structured_resume_dict: dict, position: str, company: str, job_description: str, llm_api_url: str = None, model_provider: str = "ollama") -> dict:
@@ -18,7 +19,7 @@ def run_scoring_evaluation(structured_resume_dict: dict, position: str, company:
     if llm_api_url is None:
         llm_api_url = LLM_API_URL
 
-    with open("app/prompts/evaluation_rubric.md", "r", encoding="utf-8") as f:
+    with open(EVALUATION_RUBRIC_PATH, "r", encoding="utf-8") as f:
         prompt_template = f.read()
     agent_system = prompt_template.format(
         position=position,

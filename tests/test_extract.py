@@ -5,7 +5,7 @@ from unittest.mock import patch, MagicMock
 
 @patch("app.parsers.entity_tagger.extract_clean_entities")
 @patch("app.parsers.entity_tagger.extract_clean_skills")
-@patch("app.extractor.orchestrator.query_sub_loop")
+@patch("app.services.extraction.orchestrator.query_sub_loop")
 def test_extract_structured_success(mock_query, mock_skills, mock_entities, client):
     # Mock stage 1
     mock_entities.return_value = {
@@ -102,7 +102,7 @@ def test_extract_structured_success(mock_query, mock_skills, mock_entities, clie
 
 @patch("app.parsers.entity_tagger.extract_clean_entities")
 @patch("app.parsers.entity_tagger.extract_clean_skills")
-@patch("app.extractor.orchestrator.query_sub_loop")
+@patch("app.services.extraction.orchestrator.query_sub_loop")
 def test_extract_structured_coercion(mock_query, mock_skills, mock_entities, client):
     mock_entities.return_value = {}
     mock_skills.return_value = []
@@ -184,7 +184,7 @@ def test_extract_structured_coercion(mock_query, mock_skills, mock_entities, cli
 
 @patch("app.parsers.entity_tagger.extract_clean_entities")
 @patch("app.parsers.entity_tagger.extract_clean_skills")
-@patch("app.extractor.orchestrator.query_sub_loop")
+@patch("app.services.extraction.orchestrator.query_sub_loop")
 def test_extracurriculars_merged_into_volunteer(mock_query, mock_skills, mock_entities, client):
     mock_entities.return_value = {}
     mock_skills.return_value = []

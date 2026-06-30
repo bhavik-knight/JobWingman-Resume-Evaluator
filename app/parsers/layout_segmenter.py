@@ -37,7 +37,7 @@ def extract_clean_markdown(file_bytes: bytes) -> str:
         # 2. Extract hypermedia links using standalone link extractor
         links = []
         try:
-            from app.extractor.link_extractor import extract_links
+            from app.services.extraction.link_extractor import extract_links
             links = extract_links(file_bytes)
             for link in links:
                 url = link.get("url")

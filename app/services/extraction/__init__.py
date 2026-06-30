@@ -1,13 +1,13 @@
 import logging
 from app.parsers.layout_segmenter import segment_markdown, preprocess_scrambled_layout
-from app.extractor.metadata import extract_metadata
-from app.extractor.professional_experience import extract_professional_experience
-from app.extractor.volunteer_experience import extract_volunteer_experience
-from app.extractor.skills import extract_skills
-from app.extractor.education import extract_education
-from app.extractor.projects import extract_projects
-from app.extractor.awards import extract_awards
-from app.extractor.extracurriculars import extract_extracurriculars
+from app.services.extraction.metadata import extract_metadata
+from app.services.extraction.professional_experience import extract_professional_experience
+from app.services.extraction.volunteer_experience import extract_volunteer_experience
+from app.services.extraction.skills import extract_skills
+from app.services.extraction.education import extract_education
+from app.services.extraction.projects import extract_projects
+from app.services.extraction.awards import extract_awards
+from app.services.extraction.extracurriculars import extract_extracurriculars
 
 logger = logging.getLogger("jobwingman-resume-evaluator.extractor")
 

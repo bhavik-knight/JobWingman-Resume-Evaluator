@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
 from app.core.database import insert_parsing_log
 from app.routes.extract import ExtractStructuredResponse
 from app.models.alignment import ParseRawResponse
-from app.extractor.orchestrator import extract_resume_pipeline
+from app.services.extraction.orchestrator import extract_resume_pipeline
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.parse")
 router = APIRouter(prefix="/api/v1")
@@ -32,7 +32,7 @@ async def parse_resume(
             raw_text = extract_clean_markdown(content)
             
             # 2. Extract links via link_extractor
-            from app.extractor.link_extractor import extract_links
+            from app.services.extraction.link_extractor import extract_links
             links = extract_links(content)
         except Exception as e:
             logger.exception("Failed raw parsing inside unified parse route")
@@ -80,7 +80,7 @@ async def parse_resume_raw(file: UploadFile = File(...)):
         raw_text = extract_clean_markdown(content)
         
         # 2. Extract links via link_extractor
-        from app.extractor.link_extractor import extract_links
+        from app.services.extraction.link_extractor import extract_links
         links = extract_links(content)
         
         return ParseRawResponse(

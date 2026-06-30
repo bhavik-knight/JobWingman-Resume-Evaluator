@@ -7,7 +7,7 @@ from app.parsers.schema_validator import (
     fallback_resume_parse,
     extract_structured_from_markdown,
 )
-from app.parsers.scorer import run_scoring_evaluation
+from app.services.evaluation.scorer import run_scoring_evaluation
 
 logger = logging.getLogger("jobwingman-resume-evaluator.routes.helpers")
 

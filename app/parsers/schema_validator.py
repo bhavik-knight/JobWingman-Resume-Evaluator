@@ -265,7 +265,7 @@ def extract_structured_from_markdown(
     Validates output using StructuredResume and provides fallback parsing on error.
     """
     try:
-        from app.extractor.orchestrator import extract_resume_pipeline
+        from app.services.extraction.orchestrator import extract_resume_pipeline
         # Call the unified extraction pipeline
         result = extract_resume_pipeline(markdown_text, [], primary_model=model_target)
         
@@ -290,7 +290,7 @@ def extract_structured_from_markdown(
 
 # Override / Monkeypatch targets in the orchestrator module dynamically to ensure total isolation
 try:
-    import app.extractor.orchestrator as orch
+    import app.services.extraction.orchestrator as orch
     orch.VOLUNTEER_EXPERIENCE_TEMPLATE = VOLUNTEER_EXPERIENCE_TEMPLATE
     orch.EDUCATION_TEMPLATE = EDUCATION_TEMPLATE
 
